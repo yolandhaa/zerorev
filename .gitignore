@@ -1,0 +1,17 @@
+# Rahasia & API Keys
+.env
+.streamlit/secrets.toml
+
+# Python cache
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# File hasil sementara
+*.docx
+*.xlsx
+*.csv
+.DS_Store
+Thumbs.db
