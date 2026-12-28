@@ -40,29 +40,59 @@ Proyek ini dikembangkan melalui dua fase rekayasa sistem:
 
 ```mermaid
 flowchart TD
-    subgraph FASE_1 ["1️⃣ Fase Pemesanan (Portal Klien)"]
-        A["🧮 <b>Hitung Estimasi Biaya</b><br/>Pilih Paket & Add-on Otomatis"] --> B["📂 <b>Lengkapi Data & Panduan</b><br/>Upload Format Kampus / Link Drive"]
+    subgraph F1["1️⃣ FASE 1 · Pemesanan & Estimasi (Client Portal)"]
+        A["🧮 <b>Hitung Estimasi Biaya</b><br/>Paket bab/modul + add-on"]
+        B["📂 <b>Lengkapi Data Pesanan</b><br/>Unggah format kampus<br/>atau link Google Drive"]
+        C["🔖 <b>Generate Kode Order</b><br/>Otomatis: ZR-XXXX"]
+        A --> B --> C
     end
 
-    subgraph FASE_2 ["2️⃣ Fase Transaksi & Validasi"]
-        B --> C["💳 <b>Pembayaran DP 50%</b><br/>Scan QRIS Dinamis & Konfirmasi"]
-        C --> D{"🛡️ <b>Verifikasi Admin</b><br/>Validasi Pembayaran & Antrean"}
+    subgraph F2["2️⃣ FASE 2 · Transaksi & Validasi Admin"]
+        D["💳 <b>Bayar DP 50%</b><br/>via QRIS dinamis"]
+        E["🛡️ <b>Verifikasi Bukti Bayar</b><br/>Admin Dashboard (Supabase)"]
+        F{"🔍 <b>Bukti bayar<br/>valid?</b>"}
+        G["📥 <b>Masuk Antrean</b><br/>Siap dikerjakan"]
+        X["❌ <b>Pesanan Dibatalkan</b><br/>Status: Dibatalkan"]
+        D --> E --> F
+        F -- "✅ Valid" --> G
+        F -- "⛔ Tidak valid" --> X
     end
 
-    subgraph FASE_3 ["3️⃣ Fase Pengerjaan & Serah Terima"]
-        D -- "Terverifikasi" --> E["⚙️ <b>Proses Layouting & Tracking</b><br/>Pantau Real-Time via Kode Order"]
-        E --> F["📄 <b>Preview PDF (Watermark)</b><br/>Cek Hasil & Revisi Minor"]
-        F --> G["✅ <b>Pelunasan 50% & Selesai</b><br/>File Final Siap Diunduh"]
+    subgraph F3["3️⃣ FASE 3 · Produksi & Serah Terima"]
+        H["⚙️ <b>Proses Layouting</b><br/>Tracking progres real-time"]
+        I["📄 <b>Preview PDF</b><br/>Berisi watermark"]
+        J{"📝 <b>Perlu revisi<br/>minor?</b>"}
+        K["✏️ <b>Revisi Minor</b><br/>Sesuai kuota revisi"]
+        L["💰 <b>Pelunasan 50%</b><br/>Sisa pembayaran"]
+        M["🎉 <b>Serah Terima</b><br/>File final siap diunduh"]
+        H --> I --> J
+        J -- "🔁 Ya" --> K
+        K --> I
+        J -- "👍 Tidak" --> L
+        L --> M
     end
 
-    D -- "Dibatalkan" --> H["❌ <b>Pesanan Dibatalkan</b>"]
+    C --> D
+    G --> H
 
-    style FASE_1 fill:#1e1b4b,stroke:#6366f1,stroke-width:2px,color:#e0e7ff
-    style FASE_2 fill:#0f172a,stroke:#0ea5e9,stroke-width:2px,color:#e0f2fe
-    style FASE_3 fill:#042f2e,stroke:#14b8a6,stroke-width:2px,color:#ccfbf1
-    style H fill:#450a0a,stroke:#f43f5e,stroke-width:1px,color:#ffe4e6
+    classDef client fill:#4338ca,stroke:#a5b4fc,stroke-width:2px,color:#ffffff
+    classDef admin fill:#0369a1,stroke:#7dd3fc,stroke-width:2px,color:#ffffff
+    classDef produksi fill:#0f766e,stroke:#5eead4,stroke-width:2px,color:#ffffff
+    classDef decision fill:#b45309,stroke:#fcd34d,stroke-width:2px,color:#ffffff
+    classDef cancel fill:#be123c,stroke:#fda4af,stroke-width:2px,color:#ffffff
+    classDef done fill:#15803d,stroke:#86efac,stroke-width:2px,color:#ffffff
+
+    class A,B,C client
+    class D,E,G admin
+    class H,I,K,L produksi
+    class F,J decision
+    class X cancel
+    class M done
+
+    style F1 fill:#6366f11a,stroke:#6366f1,stroke-width:2px
+    style F2 fill:#0ea5e91a,stroke:#0ea5e9,stroke-width:2px
+    style F3 fill:#14b8a61a,stroke:#14b8a6,stroke-width:2px
 ```
-
 
 ## Fitur Utama Sistem
 
