@@ -1,107 +1,423 @@
-import hashlib
-import hmac
+import copy
 import json
 import os
 from datetime import datetime
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Tuple
 
 import pandas as pd
 import streamlit as st
 
+# ==========================================================
+# KONFIGURASI HALAMAN
+# ==========================================================
 st.set_page_config(
-    page_title="ZeroRev Studio | Klien & Admin",
+    page_title="ZeroRev v1.0 — Prototype Showcase",
     page_icon="📐",
     layout="wide",
+    initial_sidebar_state="expanded",
 )
 
-DATA_FILE = "zerorev_orders.json"
+LIVE_URL = "https://zerorev-official.github.io/"
+DATA_FILE = "zerorev_prototype_orders.json"
+MDR_PERCENT = 0.7
 
-DEFAULT_PACKAGES = [
-    {"id": "PKG-1", "nama": "Makalah & Resume", "sla": "1–3 Hari", "harga": 25000, "satuan": "paket", "badge": "", "desc": "Struktur rapi, sitasi konsisten, siap revisi ringan."},
-    {"id": "PKG-2", "nama": "Laporan Praktikum (Laprak)", "sla": "1–2 Hari", "harga": 35000, "satuan": "modul", "badge": "Popular Sem 1–4", "desc": "Format kampus, tabel/grafik jelas, margin presisi."},
-    {"id": "PKG-3", "nama": "Laporan Tugas Besar (TB)", "sla": "2–4 Hari", "harga": 120000, "satuan": "berkas", "badge": "", "desc": "Kompilasi multi-bab, lampiran, dan daftar isi otomatis."},
-    {"id": "PKG-4", "nama": "Logbook & Asistensi", "sla": "1–2 Hari", "harga": 3000, "satuan": "halaman", "badge": "", "desc": "Catatan progres harian & rekap revisi pembimbing."},
-    {"id": "PKG-5", "nama": "PPT Presentasi Kelompok", "sla": "1–3 Hari", "harga": 8000, "satuan": "slide", "badge": "Siap Tampil Kelas", "desc": "Visual ringkas, hierarki tegas, konsisten per anggota."},
+# ==========================================================
+# SKEMA TARIF TERBARU ZEROREV
+# ==========================================================
+SERVICES: Dict[str, Dict[str, Any]] = {
+    "makalah": {
+        "id": "PKG-1",
+        "nama": "Makalah & Resume",
+        "harga": 5000,
+        "min_total": 0,
+        "satuan": "bab",
+        "default_qty": 4,
+        "sla": "1–2 Hari",
+        "badge": "Hemat Mahasiswa",
+        "desc": "Perapian struktur bab, margin, spasi, sitasi konsisten, dan daftar isi otomatis.",
+    },
+    "tb": {
+        "id": "PKG-2",
+        "nama": "Laporan Tugas Besar (TB)",
+        "harga": 10000,
+        "min_total": 0,
+        "satuan": "bab",
+        "default_qty": 5,
+        "sla": "2–4 Hari",
+        "badge": "Paling Populer",
+        "desc": "Kompilasi multi-bab, penomoran gambar/tabel otomatis, dan lampiran standar kampus.",
+    },
+    "laprak": {
+        "id": "PKG-3",
+        "nama": "Laporan Praktikum (Laprak)",
+        "harga": 25000,
+        "min_total": 0,
+        "satuan": "modul",
+        "default_qty": 2,
+        "sla": "1–2 Hari",
+        "badge": "Favorit Sem 1–4",
+        "desc": "Layout sesuai pedoman lab, perapian tabel data pengamatan, grafik, dan analisis.",
+    },
+    "logbook": {
+        "id": "PKG-4",
+        "nama": "Logbook & Asistensi",
+        "harga": 3000,
+        "min_total": 15000,
+        "satuan": "lembar",
+        "default_qty": 6,
+        "sla": "1–2 Hari",
+        "badge": "Min. Rp 15.000",
+        "desc": "Rekap catatan progres harian & lembar asistensi rapi (tarif minimum Rp 15.000).",
+    },
+    "ppt": {
+        "id": "PKG-5",
+        "nama": "PPT Presentasi Kelompok",
+        "harga": 3000,
+        "min_total": 0,
+        "satuan": "slide",
+        "default_qty": 12,
+        "sla": "1–2 Hari",
+        "badge": "Siap Tampil Kelas",
+        "desc": "Desain slide bersih, hierarki teks jelas, dan tata letak konsisten untuk presentasi.",
+    },
+}
+
+ADDON_RATES = {
+    "page_number_per_page": 1000,
+    "excel_flat": 20000,
+    "mendeley_per_10": 15000,
+    "equation_flat": 15000,
+    "express_percent": 50,
+}
+
+STAGES: List[Dict[str, Any]] = [
+    {"key": "Antre / Menunggu DP", "progress": 15, "short": "Antre / DP"},
+    {"key": "Dikerjakan", "progress": 45, "short": "Dikerjakan"},
+    {"key": "Preview PDF (Watermark)", "progress": 75, "short": "Preview PDF"},
+    {"key": "Revisi Minor / Menunggu Pelunasan", "progress": 90, "short": "Revisi / Sisa"},
+    {"key": "Selesai & File Terkirim", "progress": 100, "short": "Selesai"},
+    {"key": "Dibatalkan", "progress": 0, "short": "Dibatalkan"},
 ]
 
-DEFAULT_ADDONS = [
-    {"nama": "Input Kasar PDF/Foto & OCR", "harga": 15000},
-    {"nama": "Olahan Tabel & Grafik Excel", "harga": 20000},
-    {"nama": "Formatting Ulang Margin/Lampiran", "harga": 15000},
-    {"nama": "Kilat Express (< 24 Jam)", "persen": 35},
-]
+STAGE_KEYS = [s["key"] for s in STAGES]
+STAGE_PROGRESS = {s["key"]: s["progress"] for s in STAGES}
+PAYMENT_STATUSES = ["Belum Bayar", "Menunggu Verifikasi", "Lunas (Verified)"]
 
+# ==========================================================
+# DATA SIMULASI BAWAAN (DUMMY DATA DEMO)
+# ==========================================================
 DEFAULT_ORDERS: List[Dict[str, Any]] = [
-    {"order_id": "ZR-101", "klien": "Kelompok 3 TI", "paket": "Laporan Tugas Besar (TB)", "jumlah": 1, "total": 120000, "status": "Menunggu Verifikasi", "qris_status": "Pending", "created_at": "2026-12-27"},
-    {"order_id": "ZR-102", "klien": "Yolandha", "paket": "Laporan Praktikum (Laprak)", "jumlah": 2, "total": 70000, "status": "Selesai", "qris_status": "Verified", "created_at": "2026-12-26"},
-    {"order_id": "ZR-103", "klien": "Tim Mabim", "paket": "PPT Presentasi Kelompok", "jumlah": 10, "total": 80000, "status": "Diproses", "qris_status": "Verified", "created_at": "2026-12-27"},
+    {
+        "order_id": "ZR-2601",
+        "klien": "Kelompok 3 — Teknik Industri",
+        "judul": "Perancangan Tata Letak Fasilitas Pabrik",
+        "service_key": "tb",
+        "paket": "Laporan Tugas Besar (TB)",
+        "jumlah": 5,
+        "satuan": "bab",
+        "page_number_qty": 25,
+        "addons": "Page Number (25 hal), Tabel & Grafik Excel",
+        "express": False,
+        "subtotal": 95000,
+        "express_fee": 0,
+        "total": 95000,
+        "dp_amount": 47500,
+        "final_amount": 47500,
+        "stage": "Preview PDF (Watermark)",
+        "dp_status": "Lunas (Verified)",
+        "final_status": "Belum Bayar",
+        "created_at": "2026-12-26 14:20",
+        "catatan": "Margin 4-4-3-3, daftar isi & daftar gambar otomatis.",
+        "logs": [
+            {"time": "26 Des, 14:20", "text": "Pesanan simulasi dibuat oleh klien."},
+            {"time": "26 Des, 15:05", "text": "DP 50% (Rp 47.500) diverifikasi admin."},
+            {"time": "28 Des, 11:30", "text": "Preview PDF ber-watermark dikirim ke klien untuk pengecekan."},
+        ],
+    },
+    {
+        "order_id": "ZR-2602",
+        "klien": "Nadia Putri (Sem 3)",
+        "judul": "Laprak Fisika Dasar — Modul 1 & 2",
+        "service_key": "laprak",
+        "paket": "Laporan Praktikum (Laprak)",
+        "jumlah": 2,
+        "satuan": "modul",
+        "page_number_qty": 15,
+        "addons": "Page Number (15 hal)",
+        "express": False,
+        "subtotal": 65000,
+        "express_fee": 0,
+        "total": 65000,
+        "dp_amount": 32500,
+        "final_amount": 32500,
+        "stage": "Selesai & File Terkirim",
+        "dp_status": "Lunas (Verified)",
+        "final_status": "Lunas (Verified)",
+        "created_at": "2026-12-25 09:40",
+        "catatan": "Format pedoman lab A4, penomoran Romawi di halaman awal.",
+        "logs": [
+            {"time": "25 Des, 09:40", "text": "Pesanan simulasi dibuat oleh klien."},
+            {"time": "25 Des, 10:15", "text": "DP 50% (Rp 32.500) diverifikasi admin."},
+            {"time": "26 Des, 16:00", "text": "Pelunasan 50% diverifikasi & file final DOCX + PDF terkirim."},
+        ],
+    },
+    {
+        "order_id": "ZR-2603",
+        "klien": "Tim Seminar Kewirausahaan",
+        "judul": "Pitch Deck Bisnis Mahasiswa (15 Slide)",
+        "service_key": "ppt",
+        "paket": "PPT Presentasi Kelompok",
+        "jumlah": 15,
+        "satuan": "slide",
+        "page_number_qty": 0,
+        "addons": "Express < 24 Jam (+50%)",
+        "express": True,
+        "subtotal": 45000,
+        "express_fee": 22500,
+        "total": 67500,
+        "dp_amount": 33750,
+        "final_amount": 33750,
+        "stage": "Antre / Menunggu DP",
+        "dp_status": "Menunggu Verifikasi",
+        "final_status": "Belum Bayar",
+        "created_at": "2026-12-28 20:10",
+        "catatan": "Rasio 16:9, palet warna biru-putih minimalis.",
+        "logs": [
+            {"time": "28 Des, 20:10", "text": "Pesanan simulasi dibuat oleh klien (mode Express)."},
+            {"time": "28 Des, 20:18", "text": "Klien mengonfirmasi transfer DP 50%, menunggu verifikasi admin."},
+        ],
+    },
 ]
+
+
+# ==========================================================
+# HELPER FORMAT, PERHITUNGAN & PERSISTENSI JSON
+# ==========================================================
+def format_rp(amount: Any) -> str:
+    try:
+        val = int(round(float(amount)))
+    except Exception:
+        val = 0
+    return f"Rp {val:,}".replace(",", ".")
+
+
+def calculate_price(
+    service_key: str,
+    qty: int,
+    page_number_qty: int = 0,
+    addon_excel: bool = False,
+    addon_mendeley_blocks: int = 0,
+    addon_equation: bool = False,
+    express: bool = False,
+) -> Tuple[List[Tuple[str, int]], int, int, int, int, int]:
+    svc = SERVICES[service_key]
+    raw_base = qty * svc["harga"]
+    min_applied = svc["min_total"] > 0 and raw_base < svc["min_total"]
+    base_cost = max(svc["min_total"], raw_base)
+
+    lines: List[Tuple[str, int]] = []
+    if min_applied:
+        lines.append(
+            (
+                f"{svc['nama']} ({qty} {svc['satuan']} × {format_rp(svc['harga'])} → min. {format_rp(svc['min_total'])})",
+                base_cost,
+            )
+        )
+    else:
+        lines.append(
+            (
+                f"{svc['nama']} ({qty} {svc['satuan']} × {format_rp(svc['harga'])})",
+                base_cost,
+            )
+        )
+
+    addons_cost = 0
+    if page_number_qty > 0:
+        pn_cost = page_number_qty * ADDON_RATES["page_number_per_page"]
+        addons_cost += pn_cost
+        lines.append(
+            (
+                f"Add-on Page Number ({page_number_qty} hal × {format_rp(ADDON_RATES['page_number_per_page'])})",
+                pn_cost,
+            )
+        )
+
+    if addon_excel:
+        addons_cost += ADDON_RATES["excel_flat"]
+        lines.append(("Add-on Olahan Tabel & Grafik Excel", ADDON_RATES["excel_flat"]))
+
+    if addon_mendeley_blocks > 0:
+        m_cost = addon_mendeley_blocks * ADDON_RATES["mendeley_per_10"]
+        addons_cost += m_cost
+        lines.append(
+            (
+                f"Add-on Sitasi Mendeley ({addon_mendeley_blocks * 10} referensi)",
+                m_cost,
+            )
+        )
+
+    if addon_equation:
+        addons_cost += ADDON_RATES["equation_flat"]
+        lines.append(("Add-on Penulisan Equation / Rumus", ADDON_RATES["equation_flat"]))
+
+    subtotal = base_cost + addons_cost
+    express_fee = int(round(subtotal * (ADDON_RATES["express_percent"] / 100.0))) if express else 0
+    if express_fee > 0:
+        lines.append((f"Kilat Express < 24 Jam (+{ADDON_RATES['express_percent']}%)", express_fee))
+
+    total = subtotal + express_fee
+    dp_amount = int(round(total * 0.5))
+    final_amount = total - dp_amount
+    return lines, subtotal, express_fee, total, dp_amount, final_amount
 
 
 def load_orders() -> List[Dict[str, Any]]:
     if os.path.exists(DATA_FILE):
         try:
             with open(DATA_FILE, "r", encoding="utf-8") as f:
-                return json.load(f)
+                data = json.load(f)
+            if isinstance(data, list) and len(data) > 0 and "dp_amount" in data[0]:
+                return data
         except Exception:
             pass
-    return list(DEFAULT_ORDERS)
+    seeded = copy.deepcopy(DEFAULT_ORDERS)
+    save_orders(seeded)
+    return seeded
 
 
 def save_orders(orders: List[Dict[str, Any]]) -> None:
-    with open(DATA_FILE, "w", encoding="utf-8") as f:
-        json.dump(orders, f, ensure_ascii=False, indent=2)
-
-
-def get_admin_passcode() -> str:
     try:
-        if "ADMIN_PASSCODE" in st.secrets:
-            return str(st.secrets["ADMIN_PASSCODE"])
+        with open(DATA_FILE, "w", encoding="utf-8") as f:
+            json.dump(orders, f, ensure_ascii=False, indent=2)
     except Exception:
         pass
-    return os.getenv("ADMIN_PASSCODE", "")
 
 
-def verify_passcode(input_code: str, expected_code: str) -> bool:
-    if not expected_code or not input_code:
-        return False
-    a = hashlib.sha256(input_code.encode("utf-8")).digest()
-    b = hashlib.sha256(expected_code.encode("utf-8")).digest()
-    return hmac.compare_digest(a, b)
+def reset_simulation_data() -> None:
+    seeded = copy.deepcopy(DEFAULT_ORDERS)
+    st.session_state.orders = seeded
+    save_orders(seeded)
 
 
+def next_order_id(orders: List[Dict[str, Any]]) -> str:
+    nums = []
+    for o in orders:
+        oid = str(o.get("order_id", ""))
+        if oid.startswith("ZR-"):
+            try:
+                nums.append(int(oid.split("-")[1]))
+            except Exception:
+                pass
+    nxt = max(nums) + 1 if nums else 2601
+    return f"ZR-{nxt}"
+
+
+def init_state() -> None:
+    if "orders" not in st.session_state:
+        st.session_state.orders = load_orders()
+    if "selected_service" not in st.session_state:
+        st.session_state.selected_service = "tb"
+
+
+# ==========================================================
+# STYLING CSS PROFESIONAL
+# ==========================================================
 def inject_css() -> None:
     st.markdown(
         """
         <style>
-        .zr-hero {
-            background: linear-gradient(120deg, #1d4ed8 0%, #2563eb 55%, #3b82f6 100%);
+        .block-container {
+            padding-top: 1.5rem;
+            padding-bottom: 3rem;
+            max-width: 1200px;
+        }
+        .zr-banner {
+            background: linear-gradient(135deg, #0f172a 0%, #1e1b4b 45%, #3730a3 100%);
             color: #ffffff;
-            padding: 28px 32px;
-            border-radius: 16px;
-            margin: 12px 0 20px 0;
+            padding: 26px 30px;
+            border-radius: 18px;
+            border: 1px solid rgba(129, 140, 248, 0.35);
+            box-shadow: 0 10px 28px rgba(15, 23, 42, 0.18);
+            margin-bottom: 1.25rem;
         }
-        .zr-hero h1 { color: #ffffff; margin: 0 0 8px 0; font-size: 2rem; line-height: 1.2; }
-        .zr-hero p { color: rgba(255,255,255,0.92); margin: 0; font-size: 1rem; }
-        .zr-badge {
+        .zr-pill {
             display: inline-block;
-            background: #dbeafe;
-            color: #1e40af;
-            font-size: 0.75rem;
+            background: rgba(99, 102, 241, 0.28);
+            border: 1px solid rgba(165, 180, 252, 0.5);
+            color: #e0e7ff;
+            font-size: 0.72rem;
             font-weight: 700;
-            padding: 3px 10px;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            padding: 4px 12px;
             border-radius: 999px;
-            margin-bottom: 8px;
+            margin-bottom: 10px;
         }
-        .zr-admin-bar {
-            background: #0f172a;
-            color: #f8fafc;
-            padding: 12px 18px;
-            border-radius: 12px;
-            margin-bottom: 16px;
+        .zr-banner h1 {
+            color: #ffffff !important;
+            margin: 0 0 8px 0;
+            font-size: 1.75rem;
+            font-weight: 800;
+            line-height: 1.25;
+        }
+        .zr-banner p {
+            color: rgba(226, 232, 240, 0.92);
+            margin: 0;
+            font-size: 0.95rem;
+            line-height: 1.55;
+            max-width: 860px;
+        }
+        .zr-goals {
             display: flex;
-            justify-content: space-between;
-            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 14px;
+        }
+        .zr-goal-chip {
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #f8fafc;
+            font-size: 0.78rem;
+            font-weight: 600;
+            padding: 5px 11px;
+            border-radius: 10px;
+        }
+        .zr-card-badge {
+            display: inline-block;
+            background: rgba(79, 70, 229, 0.14);
+            color: #6366f1;
+            font-size: 0.72rem;
+            font-weight: 700;
+            padding: 2px 9px;
+            border-radius: 999px;
+            margin-bottom: 6px;
+        }
+        .zr-price {
+            font-size: 1.2rem;
+            font-weight: 800;
+            color: #4f46e5;
+            margin: 6px 0 4px 0;
+        }
+        .zr-stage-box {
+            padding: 10px 12px;
+            border-radius: 12px;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            text-align: center;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+        .zr-stage-done {
+            background: rgba(13, 148, 136, 0.14);
+            border-color: rgba(13, 148, 136, 0.45);
+            color: #0d9488;
+        }
+        .zr-stage-active {
+            background: rgba(79, 70, 229, 0.18);
+            border-color: rgba(79, 70, 229, 0.6);
+            color: #4f46e5;
+        }
+        .zr-stage-todo {
+            opacity: 0.55;
         }
         </style>
         """,
@@ -109,268 +425,666 @@ def inject_css() -> None:
     )
 
 
-def init_state() -> None:
-    if "orders" not in st.session_state:
-        st.session_state.orders = load_orders()
-    if "packages" not in st.session_state:
-        st.session_state.packages = list(DEFAULT_PACKAGES)
-    if "qris_fee_pct" not in st.session_state:
-        st.session_state.qris_fee_pct = 0.7
-    if "qris_merchant" not in st.session_state:
-        st.session_state.qris_merchant = "ZeroRev Studio QRIS"
-    if "admin_authed" not in st.session_state:
-        st.session_state.admin_authed = False
-    if "client_tab" not in st.session_state:
-        st.session_state.client_tab = "Beranda & Katalog"
+# ==========================================================
+# SIDEBAR PROFIL PROYEK & KONTROL DEMO
+# ==========================================================
+def render_sidebar() -> None:
+    with st.sidebar:
+        st.markdown("## 📐 ZeroRev")
+        st.caption("Jasa Perapian & Layout Dokumen Akademik")
+        st.divider()
+
+        st.markdown("### Profil Proyek")
+        st.markdown(
+            """
+            - **Versi Demo:** Prototipe v1.0 (MVP)
+            - **Stack Prototipe:** Python, Streamlit, Pandas, JSON Lokal
+            - **Fokus Pengujian:** Kalkulator dinamis, alur DP 50%, tracking order, & dasbor admin
+            """
+        )
+
+        st.link_button(
+            "🚀 Buka Versi Produksi (Live)",
+            LIVE_URL,
+            use_container_width=True,
+            type="primary",
+        )
+        st.caption(f"Live URL: `{LIVE_URL}`")
+
+        st.divider()
+        st.markdown("### Kontrol Data Simulasi")
+        st.caption(
+            f"Saat ini tersimpan **{len(st.session_state.orders)} pesanan** pada `{DATA_FILE}`."
+        )
+        if st.button("🔄 Reset Data Simulasi (3 Order Bawaan)", use_container_width=True):
+            reset_simulation_data()
+            st.toast("Data simulasi dikembalikan ke ZR-2601, ZR-2602, dan ZR-2603.")
+            st.rerun()
+
+        st.divider()
+        st.info(
+            "💡 **Catatan Presentasi:** Seluruh transaksi di aplikasi ini bersifat simulasi lokal untuk mendemonstrasikan logika sistem sebelum migrasi penuh ke Supabase.",
+        )
 
 
-def render_client_dashboard() -> None:
+# ==========================================================
+# BANNER UTAMA PROTOTYPE SHOWCASE
+# ==========================================================
+def render_header_banner() -> None:
     st.markdown(
         """
-        <div class="zr-hero">
-            <h1>Rapikan Makalah, Laprak, TB, Logbook & PPT Kelompok Tanpa Ribet Format</h1>
-            <p>Unggah bahan kasar, hitung estimasi transparan, dan lacak progres revisi dalam satu ruang kerja klien.</p>
+        <div class="zr-banner">
+            <div class="zr-pill">Portfolio System Prototype · MVP Validation</div>
+            <h1>PROTOTYPE SHOWCASE — ZeroRev v1.0</h1>
+            <p>
+                Purwarupa sistem manajemen layanan perapian &amp; layout dokumen akademik (Makalah, Laporan Tugas Besar,
+                Laporan Praktikum, Logbook, dan PPT). Dirancang untuk membuktikan kelayakan alur bisnis sebelum
+                implementasi versi produksi berbasis web modern dan cloud database.
+            </p>
+            <div class="zr-goals">
+                <span class="zr-goal-chip">✓ Validasi Rumus Kalkulator Biaya Dinamis</span>
+                <span class="zr-goal-chip">✓ Pelacakan Status Pengerjaan Transparan</span>
+                <span class="zr-goal-chip">✓ Simulasi Dasbor Admin &amp; Verifikasi DP 50%</span>
+            </div>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    tabs = st.tabs([
-        "Beranda & Katalog",
-        "Kalkulator & Form Order",
-        "Tracking Order",
-        "Pembayaran QRIS",
-        "Syarat & FAQ",
-    ])
 
-    with tabs[0]:
-        k1, k2, k3, k4 = st.columns(4)
-        k1.info("**Kirim Draft & Panduan**\n\nUpload file kasar atau pedoman kampus.")
-        k2.info("**Hitung Tarif & DP 50%**\n\nEstimasi jelas sebelum mulai dikerjakan.")
-        k3.info("**Cek Preview Watermark**\n\nReview struktur & isi sebelum pelunasan.")
-        k4.info("**Lolos & Terima File**\n\nUnduh hasil akhir rapi tanpa ribet.")
+# ==========================================================
+# TAB 1: PORTAL KLIEN & KALKULATOR
+# ==========================================================
+def render_tab_client() -> None:
+    st.subheader("Katalog Paket Layanan (Skema Tarif Terbaru)")
+    st.caption("Klik paket untuk langsung memilihnya pada kalkulator simulasi di bawah.")
 
-        st.subheader("5 Paket Layanan Utama")
-        cols = st.columns(3)
-        for idx, pkg in enumerate(st.session_state.packages):
-            with cols[idx % 3]:
-                with st.container(border=True):
-                    if pkg["badge"]:
-                        st.markdown(f'<span class="zr-badge">{pkg["badge"]}</span>', unsafe_allow_html=True)
-                    st.caption(f"SLA: {pkg['sla']}")
-                    st.markdown(f"### {pkg['nama']}")
-                    st.write(pkg["desc"])
-                    st.markdown(f"**Rp {pkg['harga']:,}** / {pkg['satuan']}")
-                    if st.button("Pilih Paket Ini", key=f"pick_{pkg['id']}", use_container_width=True):
-                        st.session_state.selected_pkg = pkg["nama"]
-                        st.toast(f"Paket dipilih: {pkg['nama']}")
-
-        st.subheader("Add-on Opsional")
-        add_cols = st.columns(4)
-        for col, addon in zip(add_cols, DEFAULT_ADDONS):
-            with col:
-                with st.container(border=True):
-                    st.markdown(f"**{addon['nama']}**")
-                    if "harga" in addon:
-                        st.caption(f"Rp {addon['harga']:,}")
-                    else:
-                        st.caption(f"+{addon['persen']}% subtotal")
-
-    with tabs[1]:
-        st.subheader("Kalkulator & Form Order")
-        pkg_names = [p["nama"] for p in st.session_state.packages]
-        default_idx = 0
-        if "selected_pkg" in st.session_state and st.session_state.selected_pkg in pkg_names:
-            default_idx = pkg_names.index(st.session_state.selected_pkg)
-
-        with st.form("order_form"):
-            klien = st.text_input("Nama Klien / Kelompok", placeholder="Contoh: Kelompok 5 TI")
-            paket = st.selectbox("Paket Layanan", pkg_names, index=default_idx)
-            jumlah = st.number_input("Jumlah Unit / Modul / Slide", min_value=1, value=1)
-            express = st.checkbox("Kilat Express (< 24 Jam, +35%)")
-            catatan = st.text_area("Catatan Format / Margin")
-            submitted = st.form_submit_button("Buat Order & Hitung Total", type="primary")
-
-        pkg_obj = next(p for p in st.session_state.packages if p["nama"] == paket)
-        subtotal = pkg_obj["harga"] * int(jumlah)
-        total = int(round(subtotal * (1.35 if express else 1.0)))
-        dp = int(round(total * 0.5))
-        st.metric("Estimasi Total", f"Rp {total:,}", delta=f"DP 50%: Rp {dp:,}")
-
-        if submitted and klien.strip():
-            new_id = f"ZR-{100 + len(st.session_state.orders) + 1}"
-            st.session_state.orders.append({
-                "order_id": new_id,
-                "klien": klien.strip(),
-                "paket": paket,
-                "jumlah": int(jumlah),
-                "total": total,
-                "status": "Menunggu Verifikasi",
-                "qris_status": "Pending",
-                "created_at": datetime.now().strftime("%Y-%m-%d"),
-                "catatan": catatan,
-            })
-            save_orders(st.session_state.orders)
-            st.success(f"Order **{new_id}** tercatat. Lanjutkan ke tab **Pembayaran QRIS**.")
-
-    with tabs[2]:
-        st.subheader("Tracking Order")
-        cari = st.text_input("Cari Kode Order atau Nama Klien", placeholder="Contoh: ZR-101 atau Yolandha")
-        df = pd.DataFrame(st.session_state.orders)
-        if not df.empty:
-            if cari.strip():
-                mask = (
-                    df["order_id"].astype(str).str.contains(cari, case=False, na=False)
-                    | df["klien"].astype(str).str.contains(cari, case=False, na=False)
+    service_items = list(SERVICES.items())
+    row1 = st.columns(3)
+    for idx in range(3):
+        key, svc = service_items[idx]
+        with row1[idx]:
+            with st.container(border=True):
+                st.markdown(f'<span class="zr-card-badge">{svc["badge"]}</span>', unsafe_allow_html=True)
+                st.markdown(f"#### {svc['nama']}")
+                st.caption(f"Estimasi SLA: {svc['sla']}")
+                st.write(svc["desc"])
+                st.markdown(
+                    f'<div class="zr-price">{format_rp(svc["harga"])} <span style="font-size:0.85rem;font-weight:600;opacity:0.75;">/ {svc["satuan"]}</span></div>',
+                    unsafe_allow_html=True,
                 )
-                df = df[mask]
-            st.dataframe(df[["order_id", "klien", "paket", "jumlah", "total", "status", "qris_status"]], use_container_width=True)
-        else:
-            st.info("Belum ada order.")
+                if st.button("Gunakan di Kalkulator", key=f"pick_{key}", use_container_width=True):
+                    st.session_state.selected_service = key
+                    st.toast(f"Layanan dipilih: {svc['nama']}")
 
-    with tabs[3]:
-        st.subheader("Pembayaran QRIS")
-        st.info(f"Merchant aktif: **{st.session_state.qris_merchant}** · Estimasi fee: **{st.session_state.qris_fee_pct}%**")
-        pending_ids = [o["order_id"] for o in st.session_state.orders if o["qris_status"] != "Verified"]
-        if pending_ids:
-            oid = st.selectbox("Pilih Order untuk Konfirmasi Transfer", pending_ids)
-            st.file_uploader("Unggah Bukti Transfer (opsional)", type=["png", "jpg", "jpeg", "pdf"])
-            if st.button("Kirim Konfirmasi Pembayaran"):
-                for o in st.session_state.orders:
-                    if o["order_id"] == oid:
-                        o["status"] = "Menunggu Verifikasi"
-                save_orders(st.session_state.orders)
-                st.success("Konfirmasi terkirim. Menunggu verifikasi admin.")
-        else:
-            st.success("Semua order sudah terverifikasi.")
+    row2 = st.columns(3)
+    for idx in range(2):
+        key, svc = service_items[3 + idx]
+        with row2[idx]:
+            with st.container(border=True):
+                st.markdown(f'<span class="zr-card-badge">{svc["badge"]}</span>', unsafe_allow_html=True)
+                st.markdown(f"#### {svc['nama']}")
+                st.caption(f"Estimasi SLA: {svc['sla']}")
+                st.write(svc["desc"])
+                extra_note = f" (min. {format_rp(svc['min_total'])})" if svc["min_total"] > 0 else ""
+                st.markdown(
+                    f'<div class="zr-price">{format_rp(svc["harga"])} <span style="font-size:0.85rem;font-weight:600;opacity:0.75;">/ {svc["satuan"]}{extra_note}</span></div>',
+                    unsafe_allow_html=True,
+                )
+                if st.button("Gunakan di Kalkulator", key=f"pick_{key}", use_container_width=True):
+                    st.session_state.selected_service = key
+                    st.toast(f"Layanan dipilih: {svc['nama']}")
 
-    with tabs[4]:
-        st.subheader("Syarat & FAQ")
-        st.markdown("- DP 50% untuk memulai pengerjaan, pelunasan setelah preview disetujui.\n- Revisi minor sesuai catatan awal tidak dikenakan biaya tambahan.")
+    with row2[2]:
+        with st.container(border=True):
+            st.markdown('<span class="zr-card-badge">Add-on Populer</span>', unsafe_allow_html=True)
+            st.markdown("#### Page Number & Add-on")
+            st.caption("Tambahan opsional sesuai kebutuhan dokumen")
+            st.markdown(
+                f"""
+                - **Page Number:** {format_rp(ADDON_RATES['page_number_per_page'])} / halaman
+                - **Tabel & Grafik Excel:** {format_rp(ADDON_RATES['excel_flat'])}
+                - **Sitasi Mendeley:** {format_rp(ADDON_RATES['mendeley_per_10'])} / 10 ref
+                - **Equation / Rumus:** {format_rp(ADDON_RATES['equation_flat'])}
+                - **Kilat Express (< 24 Jam):** +{ADDON_RATES['express_percent']}%
+                """
+            )
+
+    st.divider()
+    st.subheader("Simulasi Kalkulator Biaya Dinamis & Form Pemesanan")
+
+    left_col, right_col = st.columns([1.25, 1], gap="large")
+
+    with left_col:
+        service_keys = list(SERVICES.keys())
+        default_idx = (
+            service_keys.index(st.session_state.selected_service)
+            if st.session_state.selected_service in service_keys
+            else 0
+        )
+
+        selected_key = st.selectbox(
+            "Pilih Jenis Layanan",
+            options=service_keys,
+            index=default_idx,
+            format_func=lambda k: (
+                f"{SERVICES[k]['nama']} — {format_rp(SERVICES[k]['harga'])}/{SERVICES[k]['satuan']}"
+                + (f" (Min. {format_rp(SERVICES[k]['min_total'])})" if SERVICES[k]["min_total"] > 0 else "")
+            ),
+        )
+        st.session_state.selected_service = selected_key
+        svc = SERVICES[selected_key]
+
+        c_qty, c_pn = st.columns(2)
+        with c_qty:
+            qty = st.number_input(
+                f"Jumlah ({svc['satuan'].capitalize()})",
+                min_value=1,
+                max_value=200,
+                value=svc["default_qty"],
+                step=1,
+            )
+        with c_pn:
+            page_number_qty = st.number_input(
+                "Add-on Page Number (Halaman · Rp 1.000/hal)",
+                min_value=0,
+                max_value=500,
+                value=0 if selected_key == "ppt" else 10,
+                step=1,
+                help="Isi 0 jika tidak membutuhkan pengaturan penomoran halaman Romawi/Arab.",
+            )
+
+        a1, a2, a3 = st.columns(3)
+        addon_excel = a1.checkbox("Tabel & Grafik Excel (+Rp 20.000)")
+        addon_equation = a2.checkbox("Equation / Rumus (+Rp 15.000)")
+        express = a3.checkbox("Kilat Express < 24 Jam (+50%)")
+
+        addon_mendeley_blocks = st.slider(
+            "Add-on Sitasi Mendeley (kelipatan 10 referensi · Rp 15.000 / 10 ref)",
+            min_value=0,
+            max_value=5,
+            value=0,
+            format="%d × 10 ref",
+        )
+
+        st.markdown("##### Data Pemesan (Simulasi)")
+        klien_name = st.text_input("Nama Klien / Kelompok", placeholder="Contoh: Kelompok 5 — Sistem Informasi")
+        judul_doc = st.text_input("Judul Dokumen", placeholder="Contoh: Makalah Manajemen Proyek TI")
+        catatan = st.text_area(
+            "Catatan Format / Panduan Kampus (opsional)",
+            placeholder="Contoh: Kertas A4, Times New Roman 12pt, spasi 1.5, margin 4-4-3-3.",
+            height=80,
+        )
+
+    lines, subtotal, express_fee, total, dp_amount, final_amount = calculate_price(
+        service_key=selected_key,
+        qty=int(qty),
+        page_number_qty=int(page_number_qty),
+        addon_excel=addon_excel,
+        addon_mendeley_blocks=int(addon_mendeley_blocks),
+        addon_equation=addon_equation,
+        express=express,
+    )
+
+    with right_col:
+        with st.container(border=True):
+            st.markdown("#### Rincian Biaya Otomatis")
+            st.caption("Berubah real-time mengikuti parameter di sebelah kiri.")
+
+            breakdown_df = pd.DataFrame(
+                [{"Komponen Biaya": label, "Nominal": format_rp(cost)} for label, cost in lines]
+            )
+            st.dataframe(breakdown_df, use_container_width=True, hide_index=True)
+
+            if selected_key == "logbook" and int(qty) * svc["harga"] < svc["min_total"]:
+                st.info(
+                    f"ℹ️ Aturan tarif minimum Logbook aktif: {int(qty)} lembar × Rp 3.000 = {format_rp(int(qty) * svc['harga'])}, dibulatkan ke minimal **Rp 15.000**."
+                )
+
+            st.divider()
+            m1, m2 = st.columns(2)
+            m1.metric("Total Estimasi", format_rp(total))
+            m2.metric("Subtotal Dasar", format_rp(subtotal), delta=(f"+{format_rp(express_fee)} Express" if express_fee else "Reguler"))
+
+            p1, p2 = st.columns(2)
+            p1.success(f"**DP 50% (Awal)**\n\n### {format_rp(dp_amount)}")
+            p2.info(f"**Pelunasan 50% (Final)**\n\n### {format_rp(final_amount)}")
+
+            if st.button("➕ Buat Pesanan Simulasi", type="primary", use_container_width=True):
+                if not klien_name.strip() or not judul_doc.strip():
+                    st.error("Mohon isi **Nama Klien / Kelompok** dan **Judul Dokumen** terlebih dahulu.")
+                else:
+                    addons_desc = []
+                    if int(page_number_qty) > 0:
+                        addons_desc.append(f"Page Number ({int(page_number_qty)} hal)")
+                    if addon_excel:
+                        addons_desc.append("Tabel & Grafik Excel")
+                    if int(addon_mendeley_blocks) > 0:
+                        addons_desc.append(f"Mendeley ({int(addon_mendeley_blocks) * 10} ref)")
+                    if addon_equation:
+                        addons_desc.append("Equation / Rumus")
+                    if express:
+                        addons_desc.append("Express < 24 Jam (+50%)")
+
+                    oid = next_order_id(st.session_state.orders)
+                    now_str = datetime.now().strftime("%Y-%m-%d %H:%M")
+                    short_time = datetime.now().strftime("%d %b, %H:%M")
+
+                    new_order = {
+                        "order_id": oid,
+                        "klien": klien_name.strip(),
+                        "judul": judul_doc.strip(),
+                        "service_key": selected_key,
+                        "paket": svc["nama"],
+                        "jumlah": int(qty),
+                        "satuan": svc["satuan"],
+                        "page_number_qty": int(page_number_qty),
+                        "addons": ", ".join(addons_desc) if addons_desc else "Tidak ada",
+                        "express": express,
+                        "subtotal": subtotal,
+                        "express_fee": express_fee,
+                        "total": total,
+                        "dp_amount": dp_amount,
+                        "final_amount": final_amount,
+                        "stage": "Antre / Menunggu DP",
+                        "dp_status": "Menunggu Verifikasi",
+                        "final_status": "Belum Bayar",
+                        "created_at": now_str,
+                        "catatan": catatan.strip() or "-",
+                        "logs": [
+                            {
+                                "time": short_time,
+                                "text": f"Pesanan simulasi {oid} dibuat ({svc['nama']} · {format_rp(total)}).",
+                            }
+                        ],
+                    }
+                    st.session_state.orders.insert(0, new_order)
+                    save_orders(st.session_state.orders)
+                    st.success(
+                        f"Pesanan simulasi **{oid}** berhasil dibuat! Cek progresnya di tab **Tracking Status Order** atau verifikasi di **Simulasi Dasbor Admin**."
+                    )
+                    st.toast(f"Order {oid} tersimpan!")
 
 
-def render_admin_gate() -> bool:
-    if st.session_state.admin_authed:
-        return True
-
-    st.subheader("Login Portal Admin")
-    expected = get_admin_passcode()
-    if not expected:
-        st.warning("`ADMIN_PASSCODE` belum diatur di **Streamlit Secrets** (`.streamlit/secrets.toml`). Tambahkan dulu sebelum membuka akses admin.")
-        return False
-
-    with st.form("admin_login"):
-        code = st.text_input("Kode Akses Admin", type="password")
-        ok = st.form_submit_button("Masuk Dashboard Admin", type="primary")
-    if ok:
-        if verify_passcode(code, expected):
-            st.session_state.admin_authed = True
-            st.rerun()
-        else:
-            st.error("Kode akses admin salah.")
-    return False
-
-
-def render_admin_dashboard() -> None:
-    if not render_admin_gate():
-        st.stop()
-
-    col_title, col_logout = st.columns([6, 1])
-    with col_title:
-        st.markdown("### Dashboard KPI Keuangan & Operasional (Admin)")
-    with col_logout:
-        if st.button("Keluar Admin", use_container_width=True):
-            st.session_state.admin_authed = False
-            st.query_params["role"] = "client"
-            st.rerun()
+# ==========================================================
+# TAB 2: TRACKING STATUS ORDER
+# ==========================================================
+def render_tab_tracking() -> None:
+    st.subheader("Tracking Status Pengerjaan Order")
+    st.caption("Masukkan kode pesanan atau pilih langsung dari daftar simulasi untuk memantau progres secara real-time.")
 
     orders = st.session_state.orders
-    df = pd.DataFrame(orders) if orders else pd.DataFrame(columns=["order_id", "klien", "paket", "jumlah", "total", "status", "qris_status"])
+    if not orders:
+        st.warning("Belum ada data pesanan. Klik tombol **Reset Data Simulasi** di sidebar.")
+        return
 
-    order_aktif = int((df["status"] != "Selesai").sum()) if not df.empty else 0
-    order_selesai = int((df["status"] == "Selesai").sum()) if not df.empty else 0
-    uang_kotor = int(df.loc[df["qris_status"] == "Verified", "total"].sum()) if not df.empty else 0
-    piutang = int(df.loc[df["qris_status"] != "Verified", "total"].sum()) if not df.empty else 0
-    est_fee = int(round(uang_kotor * (st.session_state.qris_fee_pct / 100.0)))
-    saldo_bersih = uang_kotor - est_fee
+    c_pick, c_search = st.columns([1.2, 1])
+    order_options = [f"{o['order_id']} — {o['klien']} ({o['paket']})" for o in orders]
+    with c_pick:
+        selected_label = st.selectbox("Pilih Pesanan Cepat (Demo)", order_options)
+    with c_search:
+        query = st.text_input("Atau Cari Kode / Nama Klien", placeholder="Contoh: ZR-2601 atau Nadia")
 
-    c1, c2, c3 = st.columns(3)
-    c1.metric("ORDER AKTIF", order_aktif)
-    c2.metric("ORDER SELESAI", order_selesai)
-    c3.metric("UANG MASUK KOTOR", f"Rp {uang_kotor:,}")
-
-    c4, c5, c6 = st.columns(3)
-    c4.metric("PIUTANG MENUNGGU", f"Rp {piutang:,}")
-    c5.metric("ESTIMASI FEE QRIS", f"Rp {est_fee:,}")
-    c6.metric("SALDO KAS BERSIH", f"Rp {saldo_bersih:,}")
-
-    admin_tabs = st.tabs(["Dashboard KPI", "Kelola Order (Tabel / Kanban)", "Pengaturan QRIS & Tarif"])
-
-    with admin_tabs[0]:
-        st.subheader("Perlu Verifikasi Pembayaran")
-        pending = [o for o in orders if o["qris_status"] != "Verified"]
-        if not pending:
-            st.info("Tidak ada konfirmasi transfer QRIS yang menunggu verifikasi.")
+    target_order = None
+    if query.strip():
+        q = query.strip().lower()
+        matches = [
+            o
+            for o in orders
+            if q in o["order_id"].lower() or q in o["klien"].lower() or q in o["judul"].lower()
+        ]
+        if matches:
+            target_order = matches[0]
+            if len(matches) > 1:
+                st.caption(f"Ditemukan {len(matches)} pesanan cocok. Menampilkan hasil teratas: **{target_order['order_id']}**.")
         else:
-            for o in pending:
-                with st.container(border=True):
-                    l, r = st.columns([4, 1])
-                    l.write(f"**{o['order_id']}** · {o['klien']} — {o['paket']} (**Rp {o['total']:,}**)")
-                    if r.button("Verifikasi", key=f"ver_{o['order_id']}", type="primary"):
-                        o["qris_status"] = "Verified"
-                        o["status"] = "Diproses"
-                        save_orders(st.session_state.orders)
-                        st.rerun()
-
-    with admin_tabs[1]:
-        view_mode = st.radio("Tampilan", ["Tabel", "Kanban"], horizontal=True)
-        if view_mode == "Tabel":
-            st.dataframe(df, use_container_width=True)
-        else:
-            k_cols = st.columns(3)
-            for col, st_name in zip(k_cols, ["Menunggu Verifikasi", "Diproses", "Selesai"]):
-                with col:
-                    st.markdown(f"**{st_name}**")
-                    for o in [x for x in orders if x["status"] == st_name]:
-                        with st.container(border=True):
-                            st.write(f"**{o['order_id']}** — {o['klien']}")
-                            st.caption(f"{o['paket']} · Rp {o['total']:,}")
-                            nxt = "Diproses" if st_name == "Menunggu Verifikasi" else ("Selesai" if st_name == "Diproses" else "Selesai")
-                            if st_name != "Selesai" and st.button(f"Pindah ke {nxt}", key=f"mv_{o['order_id']}"):
-                                o["status"] = nxt
-                                save_orders(st.session_state.orders)
-                                st.rerun()
-
-    with admin_tabs[2]:
-        merchant = st.text_input("Nama Merchant QRIS", value=st.session_state.qris_merchant)
-        fee = st.number_input("Estimasi Fee QRIS (%)", min_value=0.0, max_value=10.0, value=float(st.session_state.qris_fee_pct), step=0.1)
-        if st.button("Simpan Pengaturan"):
-            st.session_state.qris_merchant = merchant
-            st.session_state.qris_fee_pct = fee
-            st.success("Pengaturan tersimpan.")
-
-
-init_state()
-inject_css()
-
-role_param = st.query_params.get("role", "client")
-is_admin_route = str(role_param).lower() == "admin"
-
-with st.sidebar:
-    st.markdown("### ZeroRev Studio")
-    if is_admin_route:
-        st.caption("Portal Admin Terpisah")
-        if st.button("Kembali ke Portal Klien", use_container_width=True):
-            st.query_params["role"] = "client"
-            st.rerun()
+            st.error(f"Tidak ditemukan pesanan dengan kata kunci `{query}`.")
+            return
     else:
-        st.caption("Portal Klien")
-        with st.expander("Akses Admin", expanded=False):
-            if st.button("Buka Halaman Admin (?role=admin)", use_container_width=True):
-                st.query_params["role"] = "admin"
-                st.rerun()
+        idx = order_options.index(selected_label)
+        target_order = orders[idx]
 
-if is_admin_route:
-    render_admin_dashboard()
-else:
-    render_client_dashboard()
+    pct = STAGE_PROGRESS.get(target_order["stage"], 0)
+
+    with st.container(border=True):
+        top_l, top_r = st.columns([2, 1])
+        with top_l:
+            st.markdown(f"### `{target_order['order_id']}` · {target_order['judul']}")
+            st.caption(
+                f"Klien: **{target_order['klien']}** · Layanan: **{target_order['paket']}** "
+                f"({target_order['jumlah']} {target_order['satuan']}) · Dibuat: {target_order['created_at']}"
+            )
+        with top_r:
+            st.metric("Progres Pengerjaan", f"{pct}%", delta=target_order["stage"])
+
+        st.progress(pct / 100.0, text=f"Tahap saat ini: {target_order['stage']} ({pct}%)")
+
+        # Visual stepper 5 tahap aktif
+        active_stages = STAGES[:5]
+        step_cols = st.columns(5)
+        current_idx = STAGE_KEYS.index(target_order["stage"]) if target_order["stage"] in STAGE_KEYS else -1
+        for i, stg in enumerate(active_stages):
+            if target_order["stage"] == "Dibatalkan":
+                cls = "zr-stage-todo"
+                icon = "✕"
+            elif i < current_idx or (current_idx == 4 and i == 4):
+                cls = "zr-stage-done"
+                icon = "✓"
+            elif i == current_idx:
+                cls = "zr-stage-active"
+                icon = "●"
+            else:
+                cls = "zr-stage-todo"
+                icon = f"{i + 1}"
+            step_cols[i].markdown(
+                f'<div class="zr-stage-box {cls}">{icon} {stg["short"]}<br/><span style="font-size:0.7rem;font-weight:600;">{stg["progress"]}%</span></div>',
+                unsafe_allow_html=True,
+            )
+
+        st.divider()
+        d1, d2, d3, d4 = st.columns(4)
+        d1.metric("Total Tagihan", format_rp(target_order["total"]))
+        d2.metric("DP 50%", format_rp(target_order["dp_amount"]), delta=target_order["dp_status"])
+        d3.metric("Pelunasan 50%", format_rp(target_order["final_amount"]), delta=target_order["final_status"])
+        d4.metric("Add-on", "Express" if target_order.get("express") else "Reguler")
+
+        st.markdown(f"**Rincian Add-on:** {target_order.get('addons', '-')}")
+        st.markdown(f"**Catatan Format:** {target_order.get('catatan', '-')}")
+
+        st.markdown("##### Riwayat Log Progres")
+        logs = target_order.get("logs", [])
+        if logs:
+            for item in reversed(logs):
+                st.markdown(f"- `{item['time']}` — {item['text']}")
+        else:
+            st.caption("Belum ada catatan progres.")
+
+    with st.expander("Lihat Ringkasan Semua Pesanan Aktif", expanded=False):
+        overview_df = pd.DataFrame(
+            [
+                {
+                    "Kode": o["order_id"],
+                    "Klien": o["klien"],
+                    "Layanan": o["paket"],
+                    "Total": format_rp(o["total"]),
+                    "Tahap": o["stage"],
+                    "Progres (%)": STAGE_PROGRESS.get(o["stage"], 0),
+                    "DP 50%": o["dp_status"],
+                    "Pelunasan 50%": o["final_status"],
+                }
+                for o in orders
+            ]
+        )
+        st.dataframe(overview_df, use_container_width=True, hide_index=True)
+
+
+# ==========================================================
+# TAB 3: SIMULASI DASBOR ADMIN
+# ==========================================================
+def render_tab_admin() -> None:
+    st.subheader("Simulasi Dasbor Admin — KPI Keuangan & Kontrol Pesanan")
+    st.caption(
+        "Mode demo interaktif untuk mempresentasikan alur kerja admin (pada versi produksi, panel ini dilindungi Supabase Auth, URL rahasia, lockout brute-force, dan auto-logout)."
+    )
+
+    orders = st.session_state.orders
+    if not orders:
+        st.warning("Tidak ada pesanan untuk ditampilkan. Gunakan tombol **Reset Data Simulasi** di sidebar.")
+        return
+
+    active_orders = [o for o in orders if o["stage"] != "Dibatalkan"]
+    total_orders = len(orders)
+    selesai_count = sum(1 for o in orders if o["stage"] == "Selesai & File Terkirim")
+    perlu_verif = sum(
+        1
+        for o in active_orders
+        if o["dp_status"] == "Menunggu Verifikasi" or o["final_status"] == "Menunggu Verifikasi"
+    )
+
+    total_omzet_bruto = sum(o["total"] for o in active_orders)
+    uang_terverifikasi = sum(
+        (o["dp_amount"] if o["dp_status"] == "Lunas (Verified)" else 0)
+        + (o["final_amount"] if o["final_status"] == "Lunas (Verified)" else 0)
+        for o in orders
+    )
+    piutang_aktif = sum(
+        (o["dp_amount"] if o["dp_status"] != "Lunas (Verified)" else 0)
+        + (o["final_amount"] if o["final_status"] != "Lunas (Verified)" else 0)
+        for o in active_orders
+    )
+    est_mdr = int(round(uang_terverifikasi * (MDR_PERCENT / 100.0)))
+    kas_bersih = uang_terverifikasi - est_mdr
+
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Total Pesanan", f"{total_orders} Order", delta=f"{selesai_count} Selesai")
+    k2.metric("Perlu Verifikasi Bayar", f"{perlu_verif} Item", delta="Cek Bukti QRIS" if perlu_verif else "Aman")
+    k3.metric("Pemasukan Terverifikasi", format_rp(uang_terverifikasi), delta=f"Bersih: {format_rp(kas_bersih)}")
+    k4.metric("Piutang Aktif", format_rp(piutang_aktif), delta=f"Potensi Omzet: {format_rp(total_omzet_bruto)}")
+
+    st.caption(f"Estimasi potongan MDR QRIS ({MDR_PERCENT}%): **{format_rp(est_mdr)}**")
+
+    # Grafik Ringkasan Hidup
+    g1, g2 = st.columns(2)
+    df_raw = pd.DataFrame(orders)
+    with g1:
+        with st.container(border=True):
+            st.markdown("##### Omzet Simulasi per Layanan (Rp)")
+            rev_by_pkg = (
+                df_raw[df_raw["stage"] != "Dibatalkan"]
+                .groupby("paket", as_index=True)["total"]
+                .sum()
+                .sort_values(ascending=False)
+            )
+            st.bar_chart(rev_by_pkg, height=230, color="#4f46e5")
+    with g2:
+        with st.container(border=True):
+            st.markdown("##### Distribusi Status Pengerjaan")
+            stage_counts = df_raw["stage"].value_counts()
+            st.bar_chart(stage_counts, height=230, color="#0d9488")
+
+    st.markdown("#### Tabel Seluruh Pesanan")
+    table_df = pd.DataFrame(
+        [
+            {
+                "Kode": o["order_id"],
+                "Tanggal": o["created_at"],
+                "Klien": o["klien"],
+                "Judul": o["judul"],
+                "Layanan": f"{o['paket']} ({o['jumlah']} {o['satuan']})",
+                "Total": format_rp(o["total"]),
+                "DP 50%": o["dp_status"],
+                "Pelunasan 50%": o["final_status"],
+                "Status Pengerjaan": o["stage"],
+            }
+            for o in orders
+        ]
+    )
+    st.dataframe(table_df, use_container_width=True, hide_index=True)
+
+    st.divider()
+    st.markdown("#### Panel Aksi Interaktif — Ubah Status Pengerjaan & Pembayaran")
+    edit_labels = [f"{o['order_id']} — {o['klien']} ({o['stage']})" for o in orders]
+    chosen_edit = st.selectbox("Pilih Pesanan yang Akan Diperbarui", edit_labels, key="admin_pick_order")
+    edit_idx = edit_labels.index(chosen_edit)
+    ord_obj = orders[edit_idx]
+
+    with st.container(border=True):
+        st.markdown(
+            f"**{ord_obj['order_id']}** · {ord_obj['judul']} — Total **{format_rp(ord_obj['total'])}** "
+            f"(DP: {format_rp(ord_obj['dp_amount'])} | Sisa: {format_rp(ord_obj['final_amount'])})"
+        )
+        u1, u2, u3 = st.columns(3)
+        new_stage = u1.selectbox(
+            "Status Pengerjaan",
+            options=STAGE_KEYS,
+            index=STAGE_KEYS.index(ord_obj["stage"]) if ord_obj["stage"] in STAGE_KEYS else 0,
+            key=f"stg_{ord_obj['order_id']}",
+        )
+        new_dp = u2.selectbox(
+            "Status DP 50%",
+            options=PAYMENT_STATUSES,
+            index=PAYMENT_STATUSES.index(ord_obj["dp_status"]) if ord_obj["dp_status"] in PAYMENT_STATUSES else 0,
+            key=f"dp_{ord_obj['order_id']}",
+        )
+        new_final = u3.selectbox(
+            "Status Pelunasan 50%",
+            options=PAYMENT_STATUSES,
+            index=PAYMENT_STATUSES.index(ord_obj["final_status"]) if ord_obj["final_status"] in PAYMENT_STATUSES else 0,
+            key=f"fin_{ord_obj['order_id']}",
+        )
+
+        custom_log = st.text_input(
+            "Tambahkan Catatan Progres (opsional)",
+            placeholder="Contoh: Margin Bab 1–3 sudah dirapikan, lanjut daftar pustaka.",
+            key=f"log_{ord_obj['order_id']}",
+        )
+
+        b1, b2 = st.columns([2, 1])
+        if b1.button("💾 Simpan Perubahan Status", type="primary", use_container_width=True):
+            changes = []
+            if new_stage != ord_obj["stage"]:
+                changes.append(f'Status pengerjaan → "{new_stage}"')
+                ord_obj["stage"] = new_stage
+            if new_dp != ord_obj["dp_status"]:
+                changes.append(f'DP 50% → "{new_dp}"')
+                ord_obj["dp_status"] = new_dp
+            if new_final != ord_obj["final_status"]:
+                changes.append(f'Pelunasan 50% → "{new_final}"')
+                ord_obj["final_status"] = new_final
+
+            now_lbl = datetime.now().strftime("%d %b, %H:%M")
+            if changes:
+                ord_obj.setdefault("logs", []).append(
+                    {"time": now_lbl, "text": "Admin memperbarui: " + "; ".join(changes) + "."}
+                )
+            if custom_log.strip():
+                ord_obj.setdefault("logs", []).append(
+                    {"time": now_lbl, "text": f"Catatan admin: {custom_log.strip()}"}
+                )
+
+            save_orders(st.session_state.orders)
+            st.toast(f"Pesanan {ord_obj['order_id']} berhasil diperbarui!")
+            st.rerun()
+
+        if b2.button("⚡ Tandai Lunas & Selesai", use_container_width=True):
+            ord_obj["stage"] = "Selesai & File Terkirim"
+            ord_obj["dp_status"] = "Lunas (Verified)"
+            ord_obj["final_status"] = "Lunas (Verified)"
+            ord_obj.setdefault("logs", []).append(
+                {
+                    "time": datetime.now().strftime("%d %b, %H:%M"),
+                    "text": "Admin menyelesaikan pesanan & memverifikasi seluruh pembayaran (Lunas).",
+                }
+            )
+            save_orders(st.session_state.orders)
+            st.toast(f"{ord_obj['order_id']} ditandai Selesai & Lunas!")
+            st.rerun()
+
+
+# ==========================================================
+# TAB 4: ARSITEKTUR & EVOLUSI SISTEM
+# ==========================================================
+def render_tab_architecture() -> None:
+    st.subheader("Arsitektur & Evolusi Sistem ZeroRev")
+    st.caption(
+        "Dokumentasi transisi dari tahap validasi prototipe lokal (v1.0) menuju aplikasi produksi multi-perangkat (v2.0)."
+    )
+
+    comp_df = pd.DataFrame(
+        [
+            {
+                "Aspek Teknis": "Frontend & UI",
+                "Prototipe v1.0 (Aplikasi Ini)": "Python + Streamlit (single-file rapid prototyping)",
+                "Produksi v2.0 (Live Web)": "HTML5 + Tailwind CSS + Vanilla JS modular (responsif mobile-first & dark mode)",
+            },
+            {
+                "Aspek Teknis": "Penyimpanan Data",
+                "Prototipe v1.0 (Aplikasi Ini)": "File JSON lokal (zerorev_prototype_orders.json) & session_state",
+                "Produksi v2.0 (Live Web)": "Supabase PostgreSQL (sinkron real-time lintas perangkat)",
+            },
+            {
+                "Aspek Teknis": "Penyimpanan Berkas",
+                "Prototipe v1.0 (Aplikasi Ini)": "Simulasi metadata tanpa object storage permanen",
+                "Produksi v2.0 (Live Web)": "Supabase Storage Bucket (upload QRIS & format dokumen klien)",
+            },
+            {
+                "Aspek Teknis": "Keamanan Admin",
+                "Prototipe v1.0 (Aplikasi Ini)": "Mode simulasi terbuka untuk presentasi / demo kelas",
+                "Produksi v2.0 (Live Web)": "Supabase Auth, RLS Policy, Secret URL Key, Anti Brute-Force Lockout, Auto-Logout Idle",
+            },
+            {
+                "Aspek Teknis": "Deployment & Akses",
+                "Prototipe v1.0 (Aplikasi Ini)": "Lokal (localhost:8501) / Streamlit Community Cloud",
+                "Produksi v2.0 (Live Web)": "GitHub Pages (https://zerorev-official.github.io/) — akses cepat tanpa cold start",
+            },
+            {
+                "Aspek Teknis": "Alur Pembayaran & Notifikasi",
+                "Prototipe v1.0 (Aplikasi Ini)": "Simulasi kalkulasi DP 50% & toggle verifikasi status",
+                "Produksi v2.0 (Live Web)": "QRIS DANA Bisnis & BRI + integrasi konfirmasi otomatis ke WhatsApp Admin",
+            },
+        ]
+    )
+    st.dataframe(comp_df, use_container_width=True, hide_index=True)
+
+    st.markdown("#### Mengapa Dimulai dari Prototipe Python/Streamlit?")
+    c1, c2, c3 = st.columns(3)
+    with c1:
+        with st.container(border=True):
+            st.markdown("##### 1. Validasi Cepat Rumus Harga")
+            st.write(
+                "Menguji struktur tarif per unit (bab, modul, lembar, slide), batas minimal Logbook Rp 15.000, add-on Page Number Rp 1.000/hal, dan pembagian DP 50% secara transparan sebelum membangun antarmuka produksi."
+            )
+    with c2:
+        with st.container(border=True):
+            st.markdown("##### 2. Simulasi Alur Klien ↔ Admin")
+            st.write(
+                "Memastikan transisi status dari Antre/DP → Dikerjakan → Preview PDF (Watermark) → Revisi → Selesai mudah dipahami oleh klien maupun pengelola operasional."
+            )
+    with c3:
+        with st.container(border=True):
+            st.markdown("##### 3. Migrasi Terukur ke Produksi")
+            st.write(
+                "Setelah model data dan KPI keuangan tervalidasi di prototipe ini, sistem dipindahkan ke HTML5/Tailwind + Supabase + GitHub Pages demi kecepatan akses dan keamanan multi-user."
+            )
+
+    st.divider()
+    cta_l, cta_r = st.columns([3, 1.2])
+    with cta_l:
+        st.markdown("#### Siap Melihat Versi Produksi Secara Langsung?")
+        st.caption(
+            "Kunjungi portal publik ZeroRev yang sudah terhubung dengan database Supabase dan sistem pemesanan aktif."
+        )
+    with cta_r:
+        st.link_button("🌐 Kunjungi ZeroRev Live", LIVE_URL, type="primary", use_container_width=True)
+
+
+# ==========================================================
+# MAIN ENTRYPOINT
+# ==========================================================
+def main() -> None:
+    init_state()
+    inject_css()
+    render_sidebar()
+    render_header_banner()
+
+    tab_client, tab_track, tab_admin, tab_arch = st.tabs(
+        [
+            "🧮 Portal Klien & Kalkulator",
+            "📦 Tracking Status Order",
+            "📊 Simulasi Dasbor Admin",
+            "🏗️ Arsitektur & Evolusi Sistem",
+        ]
+    )
+
+    with tab_client:
+        render_tab_client()
+    with tab_track:
+        render_tab_tracking()
+    with tab_admin:
+        render_tab_admin()
+    with tab_arch:
+        render_tab_architecture()
+
+
+if __name__ == "__main__":
+    main()
