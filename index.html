@@ -22,16 +22,18 @@
 
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+    if (window.tailwind) {
+      tailwind.config = {
+        darkMode: 'class',
+        theme: {
+          extend: {
+            fontFamily: {
+              sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            }
           }
         }
-      }
-    };
+      };
+    }
   </script>
 
   <style>
@@ -49,6 +51,7 @@
       background-color: #020617;
       color: #F1F5F9;
     }
+    svg { max-width: 100%; max-height: 100%; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
@@ -99,6 +102,15 @@
       const DEFAULT_WA = '6285861898261';
       const OLD_PLACEHOLDER_WA = '6281234567890';
       const MAX_FORMAT_FILE_BYTES = 1.2 * 1024 * 1024;
+      const ALLOWED_FORMAT_EXT = /\.(pdf|doc|docx|jpg|jpeg|png|webp)$/i;
+      const ALLOWED_FORMAT_MIME = new Set([
+        'application/pdf',
+        'application/msword',
+        'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'image/jpeg',
+        'image/png',
+        'image/webp'
+      ]);
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
@@ -177,6 +189,11 @@
       function safeImageSrc(src) {
         const s = String(src || '').trim();
         return (s.startsWith('data:image/') || s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function safeFormatDataUrl(url) {
+        const s = String(url || '').trim();
+        return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|jpg|png|webp));base64,/i.test(s) ? s : '';
       }
 
       function formatBytes(bytes) {
@@ -378,6 +395,11 @@
         } catch { return val; }
       }
 
+      function getMinDeadlineInput() {
+        const d = new Date(Date.now() + 60 * 60 * 1000);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+
       function getDefaultDeadline() {
         const d = new Date();
         d.setDate(d.getDate() + 2);
@@ -433,6 +455,7 @@
           case 'Preview PDF (Watermark)': return 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800';
           case 'Revisi Minor / Menunggu Pelunasan': return 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
           case 'Selesai & File Terkirim': return 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800';
+          case 'Dibatalkan': return 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800';
           default: return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
         }
       }
@@ -512,12 +535,28 @@
 
       applyTheme(ui.theme);
 
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (ui.qrisZoomOpen) closeQrisZoom();
+          if (ui.authModalMode) closeAuthModal();
+        }
+      });
+
       window.addEventListener('storage', (e) => {
-        if (e.key === STORAGE_KEY || e.key === THEME_KEY) {
-          state = loadState();
+        if (e.key === THEME_KEY) {
           ui.theme = getTheme();
           applyTheme(ui.theme);
-          render();
+          renderHeader();
+        } else if (e.key === STORAGE_KEY) {
+          state = loadState();
+          if (ui.view === 'order') {
+            updateSidebarOnly();
+          } else if (ui.view === 'tracking') {
+            const wrap = document.getElementById('tracking-list-wrap');
+            if (wrap) wrap.innerHTML = renderTrackingListHtml();
+          } else {
+            render();
+          }
         }
       });
 
@@ -659,8 +698,8 @@
                     : `<svg class="w-4 h-4 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="hidden sm:inline">Gelap</span>`}
                 </button>
                 ${user ? `
-                  <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
-                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">${esc(user.name)}</span>
+                  <div class="flex items-center gap-1.5 sm:gap-2 pl-1.5 sm:pl-2 border-l border-slate-200 dark:border-slate-700">
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[78px] sm:max-w-[120px] truncate">${esc(user.name)}</span>
                     <button type="button" onclick="app.logoutClient()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400">Keluar</button>
                   </div>
                 ` : `
@@ -1149,7 +1188,7 @@
                 </div>
                 <div class="sm:col-span-2">
                   <label for="f-deadline" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Target Deadline *</label>
-                  <input id="f-deadline" type="datetime-local" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-deadline" type="datetime-local" min="${getMinDeadlineInput()}" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
 
                 ${needsFormatUpload ? `
@@ -1184,8 +1223,8 @@
                           <line x1="12" y1="3" x2="12" y2="15"/>
                         </svg>
                         <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">Klik untuk pilih file format panduan</span>
-                        <span class="text-[11px] text-slate-500 dark:text-slate-400">PDF, DOC/DOCX, JPG, atau PNG (maks. simpan langsung 1,2 MB)</span>
-                        <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="app.handleFormatFile(this)" class="hidden" />
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">PDF, DOC/DOCX, JPG, PNG, atau WebP (maks. simpan langsung 1,2 MB)</span>
+                        <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp" onchange="app.handleFormatFile(this)" class="hidden" />
                       </label>
                     `}
                   </div>
@@ -1226,21 +1265,32 @@
       }
 
       // 3. TRACKING ORDER
+      function isOwnOrder(o, myIds, user) {
+        return myIds.has(o.id) || Boolean(user && ((o.userId && o.userId === user.id) || (o.userEmail && user.email && o.userEmail === user.email)));
+      }
+
       function getVisibleOrders() {
         const myIds = new Set(loadMyOrderIds());
         const user = getCurrentUser();
-        const q = String(ui.trackingSearch || '').trim().toLowerCase();
+        const rawQ = String(ui.trackingSearch || '').trim();
+        const q = rawQ.toLowerCase();
 
-        if (q) {
-          return state.orders.filter(o => {
-            const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
-            return hay.includes(q);
-          });
+        if (!q) {
+          return state.orders.filter(o => isOwnOrder(o, myIds, user));
         }
-        return state.orders.filter(o =>
-          myIds.has(o.id) ||
-          (user && ((o.userId && o.userId === user.id) || (o.userEmail && user.email && o.userEmail === user.email)))
-        );
+
+        const qWa = normalizeWa(rawQ);
+        const isValidWaSearch = qWa.length >= 10 && /^\+?[\d\s-]+$/.test(rawQ);
+
+        return state.orders.filter(o => {
+          if (String(o.id || '').toLowerCase() === q) return true;
+          if (isValidWaSearch && normalizeWa(o.clientWa) === qWa) return true;
+          if (isOwnOrder(o, myIds, user)) {
+            const hay = `${o.id} ${o.clientName} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
+            return hay.includes(q);
+          }
+          return false;
+        });
       }
 
       function renderTrackingListHtml() {
@@ -1253,7 +1303,7 @@
                 ${q ? `Tidak ditemukan pesanan untuk "${esc(q)}"` : 'Belum ada pesanan tersimpan di perangkat ini'}
               </div>
               <p class="text-xs text-slate-500 dark:text-slate-400">
-                ${q ? 'Coba cari menggunakan kode order (misal: ZR-2601), nama pemesan, atau nomor WhatsApp.' : 'Buat pesanan baru atau ketik kode order kamu di kolom pencarian di atas.'}
+                ${q ? 'Untuk menjaga privasi, masukkan Kode Order lengkap (misal: ZR-2601) atau No. WhatsApp lengkap yang terdaftar.' : 'Buat pesanan baru atau ketik Kode Order lengkap kamu di kolom pencarian di atas.'}
               </p>
               <button type="button" onclick="app.setTab('order')" class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
                 Buat Pesanan Baru
@@ -1266,10 +1316,11 @@
         return `
           <div class="space-y-4">
             ${orders.map(o => {
+              const isCancelled = o.stage === 'Dibatalkan';
               const stageIdx = Math.max(0, STAGES.findIndex(s => s.key === o.stage));
               const waUrl = `https://wa.me/${adminWa}?text=${encodeURIComponent(buildOrderDetailText(o))}`;
               const driveHref = safeHref(o.driveLink);
-              const fileHref = o.formatFile && o.formatFile.dataUrl && o.formatFile.dataUrl.startsWith('data:') ? o.formatFile.dataUrl : '';
+              const fileHref = o.formatFile ? safeFormatDataUrl(o.formatFile.dataUrl) : '';
               const nextPayStage = o.dpStatus !== 'verified' ? 'dp' : 'final';
               const nextPayLabel = o.dpStatus !== 'verified' ? 'Bayar / Lihat QRIS DP 50%' : (o.finalStatus !== 'verified' ? 'Bayar Pelunasan 50%' : 'Lihat Detail Pembayaran');
               return `
@@ -1294,14 +1345,20 @@
                     </div>
                   </div>
 
-                  <div class="grid grid-cols-5 gap-1.5 pt-1">
-                    ${STAGES.map((st, i) => `
-                      <div class="space-y-1">
-                        <div class="h-1.5 rounded-full ${i <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-200 dark:bg-slate-800'}"></div>
-                        <div class="text-[10px] font-bold leading-tight ${i <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}">${esc(st.short)}</div>
-                      </div>
-                    `).join('')}
-                  </div>
+                  ${isCancelled ? `
+                    <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
+                      Pesanan ini telah dibatalkan. Hubungi admin via WhatsApp jika ada pertanyaan.
+                    </div>
+                  ` : `
+                    <div class="grid grid-cols-5 gap-1.5 pt-1">
+                      ${STAGES.map((st, i) => `
+                        <div class="space-y-1">
+                          <div class="h-1.5 rounded-full ${i <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+                          <div class="text-[10px] font-bold leading-tight ${i <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}">${esc(st.short)}</div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  `}
 
                   ${(o.logs && o.logs.length) ? `
                     <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
@@ -1337,7 +1394,7 @@
 
                   <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                     <div class="flex flex-wrap items-center gap-2">
-                      <button type="button" onclick="app.openPayment('${esc(o.id)}', '${nextPayStage}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs font-bold transition">${nextPayLabel}</button>
+                      ${!isCancelled ? `<button type="button" onclick="app.openPayment('${esc(o.id)}', '${nextPayStage}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs font-bold transition">${nextPayLabel}</button>` : ''}
                       <button type="button" onclick="app.copyOrderDetail('${esc(o.id)}')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Salin Detail</button>
                     </div>
                     <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Chat WhatsApp Admin</a>
@@ -1361,8 +1418,8 @@
             </div>
 
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-              <label for="tracking-search" class="sr-only">Cari kode order, nama, atau nomor WA</label>
-              <input id="tracking-search" type="search" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Cari berdasarkan kode order (ZR-2601), nama pemesan, judul, atau No. WA..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <label for="tracking-search" class="sr-only">Cari kode order lengkap atau nomor WA lengkap</label>
+              <input id="tracking-search" type="search" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Masukkan Kode Order lengkap (contoh: ZR-2601) atau No. WA lengkap..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
             </div>
 
             <div id="tracking-list-wrap">${renderTrackingListHtml()}</div>
@@ -1473,20 +1530,18 @@
                     </div>
                   ` : `
                     <div class="w-full max-w-[420px] mx-auto bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-2xl p-8 text-center space-y-2">
-                      <div class="text-sm font-bold text-slate-200">Gambar QRIS ${isBri ? 'BRI' : 'DANA Bisnis'} Belum Diunggah</div>
-                      <p class="text-xs text-slate-400">Admin dapat mengunggah gambar QRIS melalui halaman <b>Admin → Pengaturan QRIS</b>, atau hubungi WhatsApp Admin untuk meminta QRIS langsung.</p>
+                      <div class="text-sm font-bold text-slate-200">QRIS ${isBri ? 'BRI' : 'DANA Bisnis'} Tersedia via WhatsApp</div>
+                      <p class="text-xs text-slate-400">Silakan pilih jalur pembayaran lainnya atau klik tombol <b>Kirim Bukti Transfer / Minta QRIS ke WhatsApp Admin</b> di bawah.</p>
                     </div>
                   `}
 
-                  <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs sm:text-sm">
-                    <span class="text-slate-400 font-semibold">NMID:</span>
-                    ${validNmid ? `
+                  ${validNmid ? `
+                    <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs sm:text-sm">
+                      <span class="text-slate-400 font-semibold">NMID:</span>
                       <span class="font-mono font-extrabold text-white tracking-wide break-all">${esc(validNmid)}</span>
                       <button type="button" onclick="app.copyNmid('${esc(validNmid)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-sky-300 transition">Salin</button>
-                    ` : `
-                      <span class="text-amber-300 font-semibold text-xs">Belum diatur (atur di Admin Panel → Pengaturan QRIS)</span>
-                    `}
-                  </div>
+                    </div>
+                  ` : ''}
                 </div>
 
                 <div class="space-y-2.5">
@@ -1500,7 +1555,7 @@
                     </button>
                   `}
                   <a href="${waUrl}" target="_blank" rel="noopener" class="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs sm:text-sm font-bold transition">
-                    Kirim Bukti Transfer ke WhatsApp Admin
+                    ${qrisSrc ? 'Kirim Bukti Transfer ke WhatsApp Admin' : 'Kirim Bukti Transfer / Minta QRIS ke WhatsApp Admin'}
                   </a>
                 </div>
               </section>
@@ -1781,6 +1836,12 @@
         handleFormatFile(input) {
           const file = input.files && input.files[0];
           if (!file) return;
+          const validExt = ALLOWED_FORMAT_EXT.test(file.name);
+          const validMime = !file.type || ALLOWED_FORMAT_MIME.has(file.type);
+          if (!validExt || !validMime) {
+            input.value = '';
+            return toast('Format file harus PDF, DOC/DOCX, JPG, PNG, atau WebP.', 'error');
+          }
           if (file.size > MAX_FORMAT_FILE_BYTES) {
             calc.formatFile = {
               name: file.name,
@@ -1806,6 +1867,7 @@
             render();
           };
           reader.onerror = () => {
+            input.value = '';
             toast('Gagal membaca file. Coba pilih ulang atau kirim via Link Google Drive.', 'error');
           };
           reader.readAsDataURL(file);
@@ -1821,6 +1883,14 @@
           }
           if (!calc.clientName.trim() || !calc.clientWa.trim() || !calc.title.trim() || !calc.deadline) {
             return toast('Mohon isi semua kolom wajib bertanda (*).', 'warning');
+          }
+          const waDigits = normalizeWa(calc.clientWa);
+          if (waDigits.length < 10 || waDigits.length > 15) {
+            return toast('Masukkan nomor WhatsApp yang valid (10–15 digit, contoh: 081234567890).', 'warning');
+          }
+          const deadlineTs = new Date(calc.deadline).getTime();
+          if (isNaN(deadlineTs) || deadlineTs < Date.now() - 5 * 60 * 1000) {
+            return toast('Target deadline tidak boleh sudah lewat. Pilih waktu mendatang.', 'warning');
           }
 
           state = loadState();
@@ -1914,14 +1984,19 @@
         setPaymentChannel(channel) {
           const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
           if (!order) return;
+          const prev = order.channel;
           order.channel = channel === 'bri' ? 'bri' : 'dana';
-          saveState();
+          if (!saveState()) {
+            order.channel = prev;
+            return toast('Gagal menyimpan pilihan jalur pembayaran.', 'error');
+          }
           render();
         },
         confirmTransfer() {
           const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
           if (!order) return;
           const isFinal = ui.paymentStage === 'final';
+          const prevStatus = isFinal ? order.finalStatus : order.dpStatus;
           if (isFinal) {
             order.finalStatus = 'pending_verify';
             order.finalConfirmedAt = nowShortLabel();
@@ -1931,7 +2006,12 @@
           }
           order.logs = Array.isArray(order.logs) ? order.logs : [];
           order.logs.push({ time: nowShortLabel(), text: `Klien mengirim konfirmasi ${isFinal ? 'Pelunasan 50%' : 'DP 50%'}.` });
-          saveState();
+          if (!saveState()) {
+            if (isFinal) order.finalStatus = prevStatus;
+            else order.dpStatus = prevStatus;
+            order.logs.pop();
+            return toast('Gagal mencatat konfirmasi pembayaran.', 'error');
+          }
           toast(`Konfirmasi ${isFinal ? 'Pelunasan 50%' : 'DP 50%'} tercatat! Jangan lupa kirim bukti transfer via WhatsApp.`);
           render();
         },
@@ -1981,6 +2061,10 @@
           if (isReg) {
             const name = String(fd.get('name') || '').trim();
             const wa = String(fd.get('wa') || '').trim();
+            const waDigits = normalizeWa(wa);
+            if (waDigits.length < 10 || waDigits.length > 15) {
+              return toast('Masukkan nomor WhatsApp yang valid (10–15 digit).', 'warning');
+            }
             if (users.some(u => u.email === email)) {
               return toast('Email sudah terdaftar. Silakan masuk.', 'warning');
             }
