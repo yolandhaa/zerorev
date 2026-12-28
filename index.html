@@ -47,10 +47,10 @@
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
 
   <!-- LAYAR LOGIN KLIEN (HANYA EMAIL & KATA SANDI) -->
-  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-[#F8FAFC]"></div>
+  <div id="auth-screen" class="hidden min-h-screen items-center justify-center p-4 bg-[#F8FAFC]"></div>
 
   <!-- PORTAL KLIEN UTAMA -->
-  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+  <div id="app-shell" class="hidden min-h-screen flex-col">
     <!-- STICKY HEADER (KHUSUS KLIEN — TANPA TOMBOL ADMIN) -->
     <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
       <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -713,7 +713,6 @@
               </div>
             </section>
 
-            <!-- SYARAT & FAQ -->
             <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 space-y-4 shadow-sm">
               <div>
                 <h2 class="text-xl font-extrabold text-slate-900">Syarat Layanan &amp; FAQ</h2>
@@ -1253,13 +1252,17 @@
 
         if (!ui.userEmail) {
           authScreen.classList.remove('hidden');
+          authScreen.classList.add('flex');
           appShell.classList.add('hidden');
+          appShell.classList.remove('flex');
           renderAuthScreen();
           return;
         }
 
         authScreen.classList.add('hidden');
+        authScreen.classList.remove('flex');
         appShell.classList.remove('hidden');
+        appShell.classList.add('flex');
 
         const name = state.settings.studioName || 'ZeroRev';
         document.getElementById('header-studio-name').textContent = name;
