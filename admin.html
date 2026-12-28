@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RapiDok Studio — Portal Admin</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-slate-100 p-4 sm:p-8">
+  <div id="admin-root" class="max-w-7xl mx-auto"></div>
+  <input type="file" id="qris-dana-file" accept="image/*" class="hidden" />
+  <input type="file" id="qris-bri-file" accept="image/*" class="hidden" />
+  <script>
+    (() => {
+      const STORAGE_KEY = 'rapidok_studio_s14_v1';
+      // SHA-256 hex untuk PIN awal (ganti sesuai kebutuhanmu)
+      const ADMIN_PIN_SHA256 = '240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9'; // default demo: admin123
+      let authed = false;
+      let tab = 'kpi';
+
+      async function sha256(txt) {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(txt));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+      }
+      function loadState() {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY) || '{"settings":{"studioName":"RapiDok Studio","mdrPercent":0.7,"danaMerchant":"DANA Bisnis","briMerchant":"BRI QRIS"},"rates":{"makalahBase":10000,"makalahPerUnit":1500,"laprakPerUnit":25000,"tbBase":50000,"tbPerUnit":1500,"logbookMin":15000,"logbookPerUnit":3000,"pptPerUnit":3000,"expressPercent":50},"orders":[]}');
+      }
+      function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+      const rp = (n) => 'Rp ' + Math.round(Number(n)||0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+
+      function renderLogin() {
+        document.getElementById('admin-root').innerHTML = `
+          <div class="max-w-md mx-auto mt-16 bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4">
+            <h1 class="text-xl font-extrabold">Login Portal Admin</h1>
+            <p class="text-xs text-slate-400">Halaman ini terpisah dari web klien.</p>
+            <input id="pin-inp" type="password" placeholder="Masukkan PIN Admin" class="w-full px-4 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+            <button id="pin-btn" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-bold">Masuk</button>
+          </div>
+        `;
+        document.getElementById('pin-btn').onclick = async () => {
+          const h = await sha256(document.getElementById('pin-inp').value.trim());
+          if (h === ADMIN_PIN_SHA256) { authed = true; render(); } else alert('PIN salah.');
+        };
+      }
+
+      function render() {
+        if (!authed) return renderLogin();
+        const s = loadState();
+        const pending = s.orders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify');
+        const gross = s.orders.reduce((acc, o) => acc + (o.dpStatus==='verified'?o.dpAmount:0) + (o.finalStatus==='verified'?o.finalAmount:0), 0);
+        const mdr = Math.round(gross * ((s.settings.mdrPercent||0.7)/100));
+
+        document.getElementById('admin-root').innerHTML = `
+          <div class="space-y-6">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div><h1 class="text-xl font-extrabold">Admin — ${s.settings.studioName}</h1><div class="text-xs text-slate-400">QRIS DANA Bisnis &amp; BRI</div></div>
+              <div class="flex gap-2">
+                <button onclick="adm.setTab('kpi')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${tab==='kpi'?'bg-indigo-600':'bg-slate-800'}">KPI &amp; Verifikasi (${pending.length})</button>
+                <button onclick="adm.setTab('qris')" class="px-3 py-1.5 rounded-lg text-xs font-bold ${tab==='qris'?'bg-indigo-600':'bg-slate-800'}">QRIS DANA &amp; BRI</button>
+                <button onclick="location.reload()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-rose-900/60">Keluar</button>
+              </div>
+            </div>
+            ${tab==='kpi' ? `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4"><div class="text-xs text-slate-400">Total Order</div><div class="text-2xl font-extrabold mt-1">${s.orders.length}</div></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4"><div class="text-xs text-slate-400">Uang Masuk Kotor</div><div class="text-2xl font-extrabold mt-1">${rp(gross)}</div></div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4"><div class="text-xs text-slate-400">Estimasi MDR / Kas Bersih</div><div class="text-lg font-extrabold mt-1">-${rp(mdr)} / ${rp(gross-mdr)}</div></div>
+              </div>
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                <h2 class="font-bold text-sm">Antrean Verifikasi Pembayaran</h2>
+                ${pending.length ? pending.map(o => `
+                  <div class="flex items-center justify-between p-3 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+                    <div><b>${o.id}</b> — ${o.clientName} (${(o.channel||'dana').toUpperCase()}) • ${rp(o.dpStatus==='pending_verify'?o.dpAmount:o.finalAmount)}</div>
+                    <button onclick="adm.verify('${o.id}')" class="px-3 py-1.5 rounded-lg bg-teal-600 font-bold">Verifikasi</button>
+                  </div>
+                `).join('') : '<div class="text-xs text-slate-400">Tidak ada antrean verifikasi.</div>'}
+              </div>
+            ` : `
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                  <h2 class="font-bold">QRIS DANA Bisnis</h2>
+                  <input id="dana-m" value="${s.settings.danaMerchant||''}" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+                  <button onclick="document.getElementById('qris-dana-file').click()" class="px-4 py-2 rounded-xl bg-sky-600 text-xs font-bold">Upload Gambar QRIS DANA Bisnis</button>
+                </div>
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-5 space-y-3">
+                  <h2 class="font-bold">QRIS BRI</h2>
+                  <input id="bri-m" value="${s.settings.briMerchant||''}" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-sm" />
+                  <button onclick="document.getElementById('qris-bri-file').click()" class="px-4 py-2 rounded-xl bg-blue-600 text-xs font-bold">Upload Gambar QRIS BRI</button>
+                </div>
+              </div>
+              <button onclick="adm.saveQrisMeta()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-sm font-bold">Simpan Label Merchant</button>
+            `}
+          </div>
+        `;
+      }
+
+      function bindUpload(inputId, field) {
+        document.getElementById(inputId).addEventListener('change', (e) => {
+          const f = e.target.files?.[0]; if (!f) return;
+          const r = new FileReader();
+          r.onload = () => { const s = loadState(); s.settings[field] = r.result; saveState(s); alert('QRIS tersimpan.'); render(); };
+          r.readAsDataURL(f);
+        });
+      }
+      bindUpload('qris-dana-file', 'danaQrisImage');
+      bindUpload('qris-bri-file', 'briQrisImage');
+
+      window.adm = {
+        setTab(t) { tab = t; render(); },
+        verify(id) {
+          const s = loadState();
+          const o = s.orders.find(x => x.id === id);
+          if (!o) return;
+          if (o.dpStatus === 'pending_verify') { o.dpStatus = 'verified'; o.stage = 'Dikerjakan'; }
+          else if (o.finalStatus === 'pending_verify') { o.finalStatus = 'verified'; o.stage = 'Selesai & File Terkirim'; }
+          saveState(s); render();
+        },
+        saveQrisMeta() {
+          const s = loadState();
+          s.settings.danaMerchant = document.getElementById('dana-m').value.trim();
+          s.settings.briMerchant = document.getElementById('bri-m').value.trim();
+          saveState(s); alert('Tersimpan.');
+        }
+      };
+      render();
+    })();
+  </script>
+</body>
+</html>
