@@ -16,11 +16,11 @@
     } catch {}
   </script>
 
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="preconnect" href="[https://fonts.googleapis.com](https://fonts.googleapis.com)" />
+  <link rel="preconnect" href="[https://fonts.gstatic.com](https://fonts.gstatic.com)" crossorigin />
+  <link href="[https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap](https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap)" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="[https://cdn.tailwindcss.com](https://cdn.tailwindcss.com)"></script>
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -147,14 +147,33 @@
       ];
 
       const SERVICE_META = {
-        makalah: { key: 'makalah', name: 'Makalah & Resume', unitLabel: 'Halaman', defaultQty: 12 },
+        makalah: { key: 'makalah', name: 'Makalah & Resume', unitLabel: 'Bab', defaultQty: 3 },
         laprak: { key: 'laprak', name: 'Laporan Praktikum (Laprak)', unitLabel: 'Modul', defaultQty: 1 },
-        tb: { key: 'tb', name: 'Laporan Tugas Besar (TB)', unitLabel: 'Halaman', defaultQty: 30 },
+        tb: { key: 'tb', name: 'Laporan Tugas Besar (TB)', unitLabel: 'Bab', defaultQty: 4 },
         logbook: { key: 'logbook', name: 'Logbook', unitLabel: 'Lembar / Pertemuan', defaultQty: 10 },
         ppt: { key: 'ppt', name: 'PPT Presentasi Kelompok', unitLabel: 'Slide', defaultQty: 12 }
       };
 
       const PAPER_KEYS = ['A4', 'A5', 'Folio / F4', 'Tanpa Cetak'];
+
+      function isRealNmid(val) {
+        const s = String(val || '').trim();
+        if (!s) return false;
+        const low = s.toLowerCase();
+        return !(low.includes('isi nmid') || low === '-' || low === 'belum diisi');
+      }
+
+      function safeHref(url) {
+        const s = String(url || '').trim();
+        return (s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes) || 0;
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      }
 
       function getDefaultState() {
         return {
@@ -164,20 +183,21 @@
             mdrPercent: 0.7,
             maxRevisions: 4,
             danaMerchant: 'DANA Bisnis — ZeroRev',
-            danaNmid: 'Isi NMID DANA Bisnis di Portal Admin',
+            danaNmid: 'ID1026675835270',
             danaQrisImage: '',
             briMerchant: 'BRI QRIS — ZeroRev',
-            briNmid: 'Isi NMID BRI di Portal Admin',
+            briNmid: '',
             briQrisImage: ''
           },
           rates: {
-            makalahBase: 0, makalahPerUnit: 1000,
+            ratesVersion: 4,
+            makalahBase: 0, makalahPerUnit: 5000,
             laprakBase: 0, laprakPerUnit: 25000,
-            tbBase: 0, tbPerUnit: 1000,
+            tbBase: 0, tbPerUnit: 10000,
             logbookMin: 15000, logbookPerUnit: 3000,
             pptBase: 0, pptPerUnit: 3000,
             paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
-            addonPageNumberFlat: 10000,
+            addonPageNumberPerPage: 1000,
             addonMendeleyPer10: 15000,
             addonExcelFlat: 20000,
             addonBaganPerItem: 12000,
@@ -202,21 +222,27 @@
                 mergedSettings.whatsapp = DEFAULT_WA;
                 migrated = true;
               }
-              const mergedRates = { ...def.rates, ...(parsed.rates || {}) };
-              if (
-                (Number(mergedRates.makalahBase) === 10000 && Number(mergedRates.makalahPerUnit) === 1500) ||
-                (Number(mergedRates.makalahBase) === 0 && Number(mergedRates.makalahPerUnit) === 5000)
-              ) {
-                mergedRates.makalahBase = 0;
-                mergedRates.makalahPerUnit = 1000;
+              if (!isRealNmid(mergedSettings.danaNmid)) {
+                mergedSettings.danaNmid = def.settings.danaNmid;
                 migrated = true;
               }
-              if (
-                (Number(mergedRates.tbBase) === 50000 && Number(mergedRates.tbPerUnit) === 1500) ||
-                (Number(mergedRates.tbBase) === 0 && Number(mergedRates.tbPerUnit) === 5000)
-              ) {
+              if (!isRealNmid(mergedSettings.briNmid) && mergedSettings.briNmid !== '') {
+                mergedSettings.briNmid = '';
+                migrated = true;
+              }
+
+              const mergedRates = { ...def.rates, ...(parsed.rates || {}) };
+              if (!parsed.rates || !(Number(parsed.rates.ratesVersion) >= 4)) {
+                mergedRates.makalahBase = 0;
+                mergedRates.makalahPerUnit = 5000;
                 mergedRates.tbBase = 0;
-                mergedRates.tbPerUnit = 1000;
+                mergedRates.tbPerUnit = 10000;
+                mergedRates.addonPageNumberPerPage =
+                  parsed.rates && parsed.rates.addonPageNumberPerPage !== undefined && !isNaN(Number(parsed.rates.addonPageNumberPerPage))
+                    ? Math.max(0, Number(parsed.rates.addonPageNumberPerPage))
+                    : 1000;
+                delete mergedRates.addonPageNumberFlat;
+                mergedRates.ratesVersion = 4;
                 migrated = true;
               }
               const nextState = {
@@ -422,9 +448,11 @@
         else if (serviceKey === 'ppt') base = (Number(r.pptBase) || 0) + qty * (Number(r.pptPerUnit) || 0);
 
         let pf = 0;
-        if (paperSize === 'A5') pf = Number(r.paperA5Fee) || 0;
-        else if (paperSize === 'Folio / F4') pf = Number(r.paperF4Fee) || 0;
-        else if (paperSize === 'A4') pf = Number(r.paperA4Fee) || 0;
+        if (serviceKey !== 'ppt') {
+          if (paperSize === 'A5') pf = Number(r.paperA5Fee) || 0;
+          else if (paperSize === 'Folio / F4') pf = Number(r.paperF4Fee) || 0;
+          else if (paperSize === 'A4') pf = Number(r.paperA4Fee) || 0;
+        }
 
         const subtotal = base + pf;
         const expressFee = express ? Math.round(subtotal * ((Number(r.expressPercent) || 0) / 100)) : 0;
@@ -479,7 +507,6 @@
 
       applyTheme(ui.theme);
 
-      // Sync otomatis jika index.html diubah pada tab browser lain
       window.addEventListener('storage', (e) => {
         if (e.key === STORAGE_KEY || e.key === THEME_KEY || e.key === USERS_KEY) {
           if (ui.authed) render();
@@ -601,7 +628,7 @@
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Ringkasan Bisnis &amp; Keuangan</h1>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Tarif aktif: Makalah <b>${formatRp(r.makalahPerUnit)}/hal</b> • TB <b>${formatRp(r.tbPerUnit)}/hal</b> • Laprak <b>${formatRp(r.laprakPerUnit)}/modul</b></p>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Tarif aktif: Makalah <b>${formatRp(r.makalahPerUnit)}/bab</b> • TB <b>${formatRp(r.tbPerUnit)}/bab</b> • Laprak <b>${formatRp(r.laprakPerUnit)}/modul</b></p>
               </div>
               <div class="flex flex-wrap gap-2">
                 <button onclick="adminApp.openManualOrderModal()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">+ Tambah Order Manual</button>
@@ -705,7 +732,7 @@
           if (ui.orderPayFilter === 'unpaid' && o.dpStatus === 'verified' && o.finalStatus === 'verified') return false;
           if (ui.orderPayFilter === 'paid' && !(o.dpStatus === 'verified' && o.finalStatus === 'verified')) return false;
           if (q) {
-            const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.clientEmail || ''}`.toLowerCase();
+            const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''} ${o.userEmail || o.clientEmail || ''}`.toLowerCase();
             if (!hay.includes(q)) return false;
           }
           return true;
@@ -743,6 +770,7 @@
                   const isExp = ui.expandedOrderId === o.id;
                   const paid = computeOrderPaid(o);
                   const chLabel = o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
+                  const driveHref = safeHref(o.driveLink);
                   return `
                     <div class="bg-white dark:bg-slate-900 rounded-2xl border ${o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify' ? 'border-amber-400 dark:border-amber-600' : 'border-slate-200 dark:border-slate-800'} p-5 shadow-sm space-y-4">
                       <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -755,7 +783,7 @@
                           </div>
                           <h3 class="text-base font-extrabold text-slate-900 dark:text-white truncate">${esc(o.title)}</h3>
                           <p class="text-xs text-slate-500 dark:text-slate-400">
-                            <b class="text-slate-800 dark:text-slate-200">${esc(o.clientName)}</b> (${esc(o.clientWa || '-')}) • ${esc(o.serviceName)} (${o.qty} ${esc(o.unitLabel)}, ${esc(o.paperSize)}) • Deadline: <b class="text-slate-700 dark:text-slate-300">${formatDeadline(o.deadline)}</b>
+                            <b class="text-slate-800 dark:text-slate-200">${esc(o.clientName)}</b> (${esc(o.clientWa || '-')}) • ${esc(o.serviceName)} (${o.qty} ${esc(o.unitLabel)}, ${esc(o.pptRatio || o.paperSize || '-')})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''} • Deadline: <b class="text-slate-700 dark:text-slate-300">${formatDeadline(o.deadline)}</b>
                           </p>
                         </div>
 
@@ -772,7 +800,6 @@
                       ${isExp ? `
                         <div class="border-t border-slate-100 dark:border-slate-800 pt-4 space-y-4">
                           <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                            <!-- Kontrol Progres & Revisi -->
                             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-3">
                               <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Tahap Pengerjaan</div>
                               <select onchange="adminApp.changeStage('${esc(o.id)}', this.value)" class="w-full px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white">
@@ -788,7 +815,6 @@
                               </div>
                             </div>
 
-                            <!-- Kontrol Pembayaran -->
                             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2.5">
                               <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Verifikasi Pembayaran</div>
                               <div class="flex items-center justify-between text-xs gap-2">
@@ -817,18 +843,23 @@
                               <div class="text-[11px] text-slate-500 dark:text-slate-400">Estimasi MDR (${state.settings.mdrPercent || 0}%): <b class="tabular-nums">${formatRp(o.mdrAmount || 0)}</b></div>
                             </div>
 
-                            <!-- Info Draf & Add-on -->
                             <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2 text-xs">
                               <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400">Detail Dokumen</div>
                               <div><span class="text-slate-500 dark:text-slate-400">Add-on:</span> <b class="text-slate-800 dark:text-slate-100">${esc(o.addonsSummary || 'Tidak ada')}</b></div>
                               ${o.pptRatio ? `<div><span class="text-slate-500 dark:text-slate-400">Rasio Slide:</span> <b>${esc(o.pptRatio)}</b></div>` : ''}
                               ${o.groupSplit > 1 ? `<div><span class="text-slate-500 dark:text-slate-400">Patungan:</span> <b>${o.groupSplit} anggota (≈ ${formatRp(Math.ceil(o.total / o.groupSplit))}/orang)</b></div>` : ''}
-                              <div><span class="text-slate-500 dark:text-slate-400">Email Akun:</span> <b>${esc(o.clientEmail || '-')}</b></div>
-                              <div class="break-words"><span class="text-slate-500 dark:text-slate-400">Link / Catatan Draf:</span> <span class="text-slate-800 dark:text-slate-200">${esc(o.driveLink || '-')}</span></div>
+                              <div><span class="text-slate-500 dark:text-slate-400">Kampus / Jurusan:</span> <b>${esc(o.campusInfo || '-')}</b></div>
+                              <div><span class="text-slate-500 dark:text-slate-400">Email Akun:</span> <b>${esc(o.userEmail || o.clientEmail || '-')}</b></div>
+                              ${o.formatFile?.name ? `
+                                <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+                                  <span class="text-slate-600 dark:text-slate-300"><b>File Format:</b> ${esc(o.formatFile.name)} (${formatBytes(o.formatFile.size)})${o.formatFile.tooLarge ? ' — cek Drive/WA' : ''}</span>
+                                  ${o.formatFile.dataUrl && o.formatFile.dataUrl.startsWith('data:') ? `<a href="${esc(o.formatFile.dataUrl)}" download="${esc(o.formatFile.name)}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Unduh</a>` : ''}
+                                </div>
+                              ` : ''}
+                              <div class="break-all"><span class="text-slate-500 dark:text-slate-400">Link / Catatan Draf:</span> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : `<span class="text-slate-800 dark:text-slate-200">${esc(o.driveLink || '-')}</span>`}</div>
                             </div>
                           </div>
 
-                          <!-- Log Progres -->
                           <div class="space-y-2">
                             <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Tambah Catatan Progres (tampil di Tracking Klien)</div>
                             <div class="flex flex-col sm:flex-row gap-2">
@@ -891,11 +922,11 @@
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4">
               <h2 class="text-sm font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">5 Paket Utama</h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                ${field('makalahBase', 'Makalah & Resume — Biaya Dasar (Rp)', r.makalahBase, 'Isi 0 jika murni per halaman')}
-                ${field('makalahPerUnit', 'Makalah & Resume — Per Halaman (Rp)', r.makalahPerUnit, 'Saat ini default Rp 1.000/hal')}
-                ${field('laprakPerUnit', 'Laprak — Per Modul (Rp)', r.laprakPerUnit, 'Saat ini default Rp 25.000/modul')}
-                ${field('tbBase', 'Tugas Besar (TB) — Biaya Dasar (Rp)', r.tbBase, 'Isi 0 jika murni per halaman')}
-                ${field('tbPerUnit', 'Tugas Besar (TB) — Per Halaman (Rp)', r.tbPerUnit, 'Saat ini default Rp 1.000/hal')}
+                ${field('makalahBase', 'Makalah & Resume — Biaya Dasar (Rp)', r.makalahBase, 'Isi 0 jika murni per bab')}
+                ${field('makalahPerUnit', 'Makalah & Resume — Per Bab (Rp)', r.makalahPerUnit, 'Default Rp 5.000/bab')}
+                ${field('laprakPerUnit', 'Laprak — Per Modul (Rp)', r.laprakPerUnit, 'Default Rp 25.000/modul')}
+                ${field('tbBase', 'Tugas Besar (TB) — Biaya Dasar (Rp)', r.tbBase, 'Isi 0 jika murni per bab')}
+                ${field('tbPerUnit', 'Tugas Besar (TB) — Per Bab (Rp)', r.tbPerUnit, 'Default Rp 10.000/bab')}
                 ${field('logbookPerUnit', 'Logbook — Per Lembar (Rp)', r.logbookPerUnit)}
                 ${field('logbookMin', 'Logbook — Tarif Minimum (Rp)', r.logbookMin)}
                 ${field('pptPerUnit', 'PPT Kelompok — Per Slide (Rp)', r.pptPerUnit)}
@@ -909,7 +940,7 @@
                 ${field('paperA4Fee', 'Tambahan Kertas A4 (Rp)', r.paperA4Fee)}
                 ${field('paperA5Fee', 'Tambahan Kertas A5 (Rp)', r.paperA5Fee)}
                 ${field('paperF4Fee', 'Tambahan Kertas Folio / F4 (Rp)', r.paperF4Fee)}
-                ${field('addonPageNumberFlat', 'Add-on Page Number (Rp)', r.addonPageNumberFlat)}
+                ${field('addonPageNumberPerPage', 'Add-on Page Number — Per Halaman (Rp)', r.addonPageNumberPerPage, 'Default Rp 1.000/hal')}
                 ${field('addonMendeleyPer10', 'Add-on Mendeley / 10 Ref (Rp)', r.addonMendeleyPer10)}
                 ${field('addonExcelFlat', 'Add-on Tabel & Grafik Excel (Rp)', r.addonExcelFlat)}
                 ${field('addonBaganPerItem', 'Add-on Bagan / Flowchart (Rp)', r.addonBaganPerItem)}
@@ -933,11 +964,10 @@
               <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Unggah gambar QRIS agar langsung tampil di halaman pembayaran klien.</p>
             </div>
 
-            <!-- UPLOAD QRIS -->
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
               ${[
-                { key: 'dana', label: 'QRIS DANA Bisnis', merchantKey: 'danaMerchant', nmidKey: 'danaNmid', imgKey: 'danaQrisImage', accent: 'sky' },
-                { key: 'bri', label: 'QRIS BRI Merchant', merchantKey: 'briMerchant', nmidKey: 'briNmid', imgKey: 'briQrisImage', accent: 'blue' }
+                { key: 'dana', label: 'QRIS DANA Bisnis', merchantKey: 'danaMerchant', nmidKey: 'danaNmid', imgKey: 'danaQrisImage' },
+                { key: 'bri', label: 'QRIS BRI Merchant', merchantKey: 'briMerchant', nmidKey: 'briNmid', imgKey: 'briQrisImage' }
               ].map(ch => `
                 <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm">
                   <div class="flex items-center justify-between">
@@ -968,14 +998,13 @@
                     </div>
                     <div>
                       <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">NMID</label>
-                      <input id="set-${ch.nmidKey}" type="text" value="${esc(s[ch.nmidKey] || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
+                      <input id="set-${ch.nmidKey}" type="text" value="${esc(s[ch.nmidKey] || '')}" placeholder="Isi NMID ${ch.key === 'bri' ? 'BRI' : 'DANA Bisnis'}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
                     </div>
                   </div>
                 </div>
               `).join('')}
             </div>
 
-            <!-- IDENTITAS STUDIO -->
             <form onsubmit="adminApp.saveStudioSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 space-y-4 shadow-sm">
               <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Pengaturan Umum Studio</h2>
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -1002,7 +1031,6 @@
             </form>
 
             <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
-              <!-- BACKUP & RESTORE -->
               <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-4 shadow-sm">
                 <div>
                   <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Backup &amp; Restore Data (JSON)</h2>
@@ -1017,7 +1045,6 @@
                 </div>
               </div>
 
-              <!-- GANTI KATA SANDI ADMIN -->
               <form onsubmit="adminApp.changeAdminPassword(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-sm">
                 <h2 class="text-base font-extrabold text-slate-900 dark:text-white">Ganti Kata Sandi Admin</h2>
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1028,7 +1055,6 @@
               </form>
             </div>
 
-            <!-- DAFTAR AKUN KLIEN LOKAL -->
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 space-y-3 shadow-sm">
               <div class="flex items-center justify-between">
                 <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Akun Klien Terdaftar di Browser Ini (${users.length})</h2>
@@ -1037,7 +1063,8 @@
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
                   ${users.map(u => `
                     <div class="px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
-                      <div class="font-bold text-slate-900 dark:text-white truncate">${esc(u.email)}</div>
+                      <div class="font-bold text-slate-900 dark:text-white truncate">${esc(u.name || u.email)}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(u.email)}${u.wa ? ` • ${esc(u.wa)}` : ''}</div>
                       <div class="text-[11px] text-slate-400">Daftar: ${esc(u.createdAt || '-')}</div>
                     </div>
                   `).join('')}
@@ -1165,51 +1192,52 @@
           o.logs = Array.isArray(o.logs) ? o.logs : [];
           o.logs.push({ time: nowShortLabel(), text: `Status diubah ke "${nextStage}".` });
           saveState();
-          toast(`Status ${id} diperbarui ke ${nextStage}.`);
+          toast(`Tahap ${id} diubah ke ${nextStage}`);
           render();
         },
         stepRevision(id, delta) {
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
-          const maxR = Number(o.maxRevisions) || 4;
-          const next = Math.max(0, Math.min(maxR + 5, (Number(o.revisionsUsed) || 0) + delta));
-          o.revisionsUsed = next;
+          const max = Number(o.maxRevisions || state.settings.maxRevisions || 4);
+          o.revisionsUsed = Math.max(0, Math.min(max + 5, (Number(o.revisionsUsed) || 0) + delta));
           o.logs = Array.isArray(o.logs) ? o.logs : [];
-          o.logs.push({ time: nowShortLabel(), text: `Jatah revisi minor diperbarui: ${next}/${maxR} terpakai.` });
+          o.logs.push({ time: nowShortLabel(), text: `Revisi minor dicatat (${o.revisionsUsed}/${max}).` });
           saveState();
           render();
         },
-        setPaymentStatus(id, field, status) {
+        setPaymentStatus(id, field, val) {
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
-          o[field] = status;
+          o[field] = val;
           recalcOrderMdr(o);
           const label = field === 'dpStatus' ? 'DP 50%' : 'Pelunasan 50%';
-          const stText = status === 'verified' ? 'Lunas (terverifikasi)' : (status === 'pending_verify' ? 'Menunggu verifikasi' : 'Belum bayar');
-          if (field === 'dpStatus' && status === 'verified' && o.stage === 'Antre / Menunggu DP') {
-            o.stage = 'Dikerjakan';
-          }
-          if (field === 'finalStatus' && status === 'verified' && o.dpStatus === 'verified') {
-            o.stage = 'Selesai & File Terkirim';
-          }
+          const stText = val === 'verified' ? 'Diverifikasi Lunas' : (val === 'pending_verify' ? 'Menunggu Cek Bukti' : 'Belum Dibayar');
           o.logs = Array.isArray(o.logs) ? o.logs : [];
-          o.logs.push({ time: nowShortLabel(), text: `Admin memperbarui ${label}: ${stText}.` });
+          o.logs.push({ time: nowShortLabel(), text: `Pembayaran ${label}: ${stText}.` });
+          if (field === 'dpStatus' && val === 'verified' && o.stage === STAGES[0].key) {
+            o.stage = STAGES[1].key;
+            o.logs.push({ time: nowShortLabel(), text: 'Otomatis masuk tahap Dikerjakan setelah DP diverifikasi.' });
+          }
+          if (field === 'finalStatus' && val === 'verified' && o.dpStatus === 'verified') {
+            o.stage = STAGES[4].key;
+            o.logs.push({ time: nowShortLabel(), text: 'Otomatis ditandai Selesai setelah pelunasan diverifikasi.' });
+          }
           saveState();
-          toast(`${label} ${id} diubah ke ${stText}.`);
+          toast(`${label} ${id}: ${stText}`);
           render();
         },
         setOrderChannel(id, ch) {
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
-          o.channel = ch === 'bri' ? 'bri' : 'dana';
+          o.channel = ch;
           saveState();
-          toast(`Jalur pembayaran ${id} diatur ke ${o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis'}.`);
+          toast(`Jalur QRIS ${id} diubah ke ${ch === 'bri' ? 'BRI QRIS' : 'DANA Bisnis'}.`);
           render();
         },
         addLog(id) {
           const inp = document.getElementById(`log-input-${id}`);
-          const text = (inp?.value || '').trim();
-          if (!text) return toast('Isi catatan progres dulu.', 'warning');
+          const text = inp?.value.trim();
+          if (!text) return toast('Tulis catatan progres terlebih dahulu.', 'warning');
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
           o.logs = Array.isArray(o.logs) ? o.logs : [];
@@ -1222,38 +1250,29 @@
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
           const wa = normalizeWa(o.clientWa);
-          if (!wa) return toast('Nomor WhatsApp klien tidak valid.', 'warning');
-          const msg = [
-            `Halo ${o.clientName}, update untuk pesanan *${o.id}* (${o.title}) di *${state.settings.studioName || 'ZeroRev'}*:`,
-            `• Status: *${o.stage}*`,
-            `• DP 50%: ${formatRp(o.dpAmount)} (${o.dpStatus === 'verified' ? 'Lunas' : (o.dpStatus === 'pending_verify' ? 'Sedang dicek' : 'Belum bayar')})`,
-            `• Pelunasan 50%: ${formatRp(o.finalAmount)} (${o.finalStatus === 'verified' ? 'Lunas' : (o.finalStatus === 'pending_verify' ? 'Sedang dicek' : 'Belum bayar')})`,
-            `• Revisi minor: ${o.revisionsUsed || 0}/${o.maxRevisions || 4} terpakai`,
-            '',
-            `Terima kasih ya!`
-          ].join('\n');
-          window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
+          if (!wa) return toast('Nomor WA klien kosong.', 'warning');
+          const msg = `Halo ${o.clientName},\nUpdate pesanan *${o.id}* (${o.title}):\n• Status: *${o.stage}*\n• DP 50%: ${o.dpStatus === 'verified' ? 'Lunas' : 'Belum/Cek'}\n• Sisa 50%: ${o.finalStatus === 'verified' ? 'Lunas' : 'Belum/Cek'} (${formatRp(o.finalAmount)})\n\nTerima kasih — ${state.settings.studioName || 'ZeroRev'}`;
+          window.open(`[https://wa.me/$](https://wa.me/$){wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
         },
         copyOrderSummary(id) {
           const o = state.orders.find(x => x.id === id);
           if (!o) return;
-          const txt = `[${o.id}] ${o.title} | ${o.clientName} (${o.clientWa}) | ${o.serviceName} ${o.qty} ${o.unitLabel} ${o.paperSize} | Total ${formatRp(o.total)} | DP ${o.dpStatus} | Sisa ${o.finalStatus} | ${o.stage}`;
-          copyText(txt, `Ringkasan ${id} disalin!`);
+          copyText(`${o.id} | ${o.clientName} | ${o.serviceName} (${o.qty} ${o.unitLabel}) | ${o.title} | Total ${formatRp(o.total)} | ${o.stage}`, 'Ringkasan order disalin!');
         },
         askDeleteOrder(id) {
           const modal = document.getElementById('confirm-modal');
-          modal.classList.remove('hidden');
-          modal.classList.add('flex');
           modal.innerHTML = `
-            <div class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl fade-in">
+            <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4 fade-in">
               <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Hapus Order ${esc(id)}?</h3>
-              <p class="text-xs text-slate-600 dark:text-slate-400">Data order ini akan dihapus permanen dari penyimpanan browser ini.</p>
+              <p class="text-xs text-slate-500 dark:text-slate-400">Data order beserta riwayat lognya akan dihapus permanen dari penyimpanan browser ini.</p>
               <div class="flex justify-end gap-2">
-                <button onclick="adminApp.closeConfirm()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">Batal</button>
+                <button onclick="adminApp.closeConfirm()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Batal</button>
                 <button onclick="adminApp.confirmDeleteOrder('${esc(id)}')" class="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold">Ya, Hapus</button>
               </div>
             </div>
           `;
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
         },
         closeConfirm() {
           const modal = document.getElementById('confirm-modal');
@@ -1270,204 +1289,213 @@
         },
         openManualOrderModal() {
           const modal = document.getElementById('manual-order-modal');
+          modal.innerHTML = `
+            <div class="w-full max-w-lg bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4 fade-in">
+              <div class="flex items-center justify-between">
+                <h3 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Tambah Order Manual</h3>
+                <button onclick="adminApp.closeManualModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
+              </div>
+              <form onsubmit="adminApp.submitManualOrder(event)" class="space-y-3">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Nama Klien *</label>
+                    <input id="m-name" required placeholder="contoh: Budi / Kel. 3" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">No. WA Klien</label>
+                    <input id="m-wa" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold" />
+                  </div>
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Judul Dokumen / Mata Kuliah *</label>
+                  <input id="m-title" required placeholder="contoh: Makalah Manajemen Operasi" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold" />
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Layanan</label>
+                    <select id="m-service" onchange="adminApp.previewManualTotal(true)" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold">
+                      ${Object.values(SERVICE_META).map(s => `<option value="${s.key}">${s.name}</option>`).join('')}
+                    </select>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Jumlah (Bab/Modul/Lembar/Slide)</label>
+                    <input id="m-qty" type="number" min="1" value="3" oninput="adminApp.previewManualTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Ukuran Kertas</label>
+                    <select id="m-paper" onchange="adminApp.previewManualTotal()" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold">
+                      ${PAPER_KEYS.map(p => `<option value="${p}">${p}</option>`).join('')}
+                    </select>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Deadline</label>
+                    <input id="m-deadline" type="datetime-local" value="${getDefaultDeadline()}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold" />
+                  </div>
+                  <div>
+                    <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Jalur Pembayaran</label>
+                    <select id="m-channel" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold">
+                      <option value="dana">DANA Bisnis</option>
+                      <option value="bri">BRI QRIS</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 text-xs font-bold text-amber-700 dark:text-amber-400">
+                  <input id="m-express" type="checkbox" onchange="adminApp.previewManualTotal()" class="w-4 h-4 accent-amber-600" />
+                  Express &lt; 24 Jam (+${state.rates.expressPercent || 50}%)
+                </label>
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between text-xs">
+                  <span class="font-bold text-slate-600 dark:text-slate-300">Estimasi Total Otomatis:</span>
+                  <span id="m-total-preview" class="text-base font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(computeQuickPrice('makalah', 3, 'A4', false).total)}</span>
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                  <button type="button" onclick="adminApp.closeManualModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Batal</button>
+                  <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Simpan Order</button>
+                </div>
+              </form>
+            </div>
+          `;
           modal.classList.remove('hidden');
           modal.classList.add('flex');
-          modal.innerHTML = `
-            <form onsubmit="adminApp.submitManualOrder(event)" class="w-full max-w-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl my-8 fade-in">
-              <div class="flex items-center justify-between">
-                <h3 class="text-base font-extrabold text-slate-900 dark:text-white">Tambah Order Manual</h3>
-                <button type="button" onclick="adminApp.closeManualOrderModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl font-bold leading-none">&times;</button>
-              </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Nama Klien / Kelompok *</label>
-                  <input id="m-name" required type="text" placeholder="contoh: Kelompok 5" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">No. WhatsApp *</label>
-                  <input id="m-wa" required type="text" placeholder="08xxxxxxxxxx" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Judul / Mata Kuliah *</label>
-                  <input id="m-title" required type="text" placeholder="contoh: Makalah Manajemen Operasi" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Paket Layanan</label>
-                  <select id="m-service" onchange="adminApp.previewManualTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white">
-                    ${Object.values(SERVICE_META).map(m => `<option value="${m.key}">${esc(m.name)}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Jumlah (Hal/Modul/Slide)</label>
-                  <input id="m-qty" type="number" min="1" value="12" oninput="adminApp.previewManualTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white tabular-nums" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Ukuran Kertas</label>
-                  <select id="m-paper" onchange="adminApp.previewManualTotal()" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-bold text-slate-900 dark:text-white">
-                    ${PAPER_KEYS.map(p => `<option value="${p}">${p}</option>`).join('')}
-                  </select>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Deadline</label>
-                  <input id="m-deadline" type="datetime-local" value="${getDefaultDeadline()}" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-                <div class="sm:col-span-2 flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                  <label class="flex items-center gap-2 text-xs font-bold cursor-pointer">
-                    <input id="m-express" type="checkbox" onchange="adminApp.previewManualTotal()" class="w-4 h-4 accent-amber-600" />
-                    Express &lt; 24 jam
-                  </label>
-                  <div class="text-xs">Total: <b id="m-total-preview" class="text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(computeQuickPrice('makalah', 12, 'A4', false).total)}</b></div>
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Total Custom (opsional, Rp)</label>
-                  <input id="m-custom-total" type="number" min="0" placeholder="Kosongkan untuk otomatis" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white tabular-nums" />
-                </div>
-                <div>
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Add-on / Catatan Singkat</label>
-                  <input id="m-addons" type="text" placeholder="contoh: Page Number" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-                <div class="sm:col-span-2">
-                  <label class="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">Link Drive / Catatan Draf</label>
-                  <input id="m-drive" type="text" placeholder="Link Google Drive atau instruksi format" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                </div>
-              </div>
-              <div class="flex justify-end gap-2 pt-2">
-                <button type="button" onclick="adminApp.closeManualOrderModal()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">Batal</button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Simpan Order</button>
-              </div>
-            </form>
-          `;
         },
-        previewManualTotal() {
-          const sk = document.getElementById('m-service')?.value || 'makalah';
-          const qty = Math.max(1, parseInt(document.getElementById('m-qty')?.value, 10) || 1);
-          const paper = document.getElementById('m-paper')?.value || 'A4';
-          const exp = Boolean(document.getElementById('m-express')?.checked);
-          const el = document.getElementById('m-total-preview');
-          if (el) el.textContent = formatRp(computeQuickPrice(sk, qty, paper, exp).total);
-        },
-        closeManualOrderModal() {
+        closeManualModal() {
           const modal = document.getElementById('manual-order-modal');
           modal.classList.add('hidden');
           modal.classList.remove('flex');
         },
+        previewManualTotal(resetQty = false) {
+          const sk = document.getElementById('m-service')?.value || 'makalah';
+          const qtyEl = document.getElementById('m-qty');
+          if (resetQty && qtyEl && SERVICE_META[sk]) qtyEl.value = SERVICE_META[sk].defaultQty;
+          const qty = Math.max(1, parseInt(qtyEl?.value, 10) || 1);
+          const paper = document.getElementById('m-paper')?.value || 'A4';
+          const exp = Boolean(document.getElementById('m-express')?.checked);
+          const el = document.getElementById('m-total-preview');
+          if (el) el.textContent = formatRp(computeQuickPrice(sk, qty, sk === 'ppt' ? '' : paper, exp).total);
+        },
         submitManualOrder(e) {
           e.preventDefault();
           const sk = document.getElementById('m-service').value;
-          const meta = SERVICE_META[sk] || SERVICE_META.makalah;
+          const meta = SERVICE_META[sk];
           const qty = Math.max(1, parseInt(document.getElementById('m-qty').value, 10) || 1);
           const paper = document.getElementById('m-paper').value;
-          const exp = document.getElementById('m-express').checked;
-          const calc = computeQuickPrice(sk, qty, paper, exp);
-          const customRaw = document.getElementById('m-custom-total').value;
-          const total = customRaw !== '' && Number(customRaw) >= 0 ? Math.round(Number(customRaw)) : calc.total;
-          const dpAmount = Math.round(total * 0.5);
+          const express = document.getElementById('m-express').checked;
+          const price = computeQuickPrice(sk, qty, sk === 'ppt' ? '' : paper, express);
+          const dpAmount = Math.round(price.total * 0.5);
+          const finalAmount = price.total - dpAmount;
           const newId = generateOrderCode();
-          state.orders.unshift({
+          const order = {
             id: newId,
             createdAt: todayISO(),
-            deadline: (document.getElementById('m-deadline').value || '').replace('T', ' '),
-            clientEmail: '',
             clientName: document.getElementById('m-name').value.trim(),
             clientWa: document.getElementById('m-wa').value.trim(),
+            userEmail: '',
+            clientEmail: '',
+            campusInfo: '',
+            formatFile: null,
             title: document.getElementById('m-title').value.trim(),
             serviceKey: sk,
             serviceName: meta.name,
-            qty,
             unitLabel: meta.unitLabel,
-            paperSize: paper,
-            pptRatio: sk === 'ppt' ? '16:9 Widescreen' : '',
-            addonsSummary: document.getElementById('m-addons').value.trim() || (exp ? 'Express < 24 jam' : 'Tidak ada add-on'),
-            driveLink: document.getElementById('m-drive').value.trim(),
+            qty,
+            paperSize: sk === 'ppt' ? '' : paper,
+            addonsSummary: express ? 'Express < 24 Jam' : 'Tidak ada',
             groupSplit: 1,
-            subtotal: calc.subtotal,
-            expressFee: calc.expressFee,
-            total,
+            deadline: document.getElementById('m-deadline').value,
+            driveLink: '',
+            subtotal: price.subtotal,
+            expressFee: price.expressFee,
+            total: price.total,
             dpAmount,
-            finalAmount: total - dpAmount,
+            finalAmount,
+            mdrAmount: 0,
+            channel: document.getElementById('m-channel').value,
             dpStatus: 'unpaid',
             finalStatus: 'unpaid',
-            channel: 'dana',
-            mdrAmount: 0,
             stage: STAGES[0].key,
             revisionsUsed: 0,
             maxRevisions: Number(state.settings.maxRevisions) || 4,
-            logs: [{ time: nowShortLabel(), text: `Order manual ${newId} ditambahkan oleh Admin.` }]
-          });
-          saveState();
-          this.closeManualOrderModal();
-          ui.tab = 'orders';
-          ui.expandedOrderId = newId;
-          toast(`Order manual ${newId} berhasil ditambahkan!`);
-          render();
+            logs: [{ time: nowShortLabel(), text: 'Order ditambahkan manual melalui Admin Panel.' }]
+          };
+          state.orders.unshift(order);
+          if (saveState()) {
+            this.closeManualModal();
+            ui.expandedOrderId = newId;
+            ui.tab = 'orders';
+            toast(`Order ${newId} berhasil ditambahkan.`);
+            render();
+          }
         },
         saveRatesForm(e) {
           e.preventDefault();
           const keys = [
-            'makalahBase', 'makalahPerUnit', 'laprakPerUnit',
-            'tbBase', 'tbPerUnit', 'logbookPerUnit', 'logbookMin',
-            'pptPerUnit', 'pptBase', 'paperA4Fee', 'paperA5Fee', 'paperF4Fee',
-            'addonPageNumberFlat', 'addonMendeleyPer10', 'addonExcelFlat',
+            'makalahBase', 'makalahPerUnit', 'laprakPerUnit', 'tbBase', 'tbPerUnit',
+            'logbookPerUnit', 'logbookMin', 'pptPerUnit', 'pptBase',
+            'paperA4Fee', 'paperA5Fee', 'paperF4Fee',
+            'addonPageNumberPerPage', 'addonMendeleyPer10', 'addonExcelFlat',
             'addonBaganPerItem', 'addonEquationFlat', 'addonBundelLogbook', 'expressPercent'
           ];
           for (const k of keys) {
-            const val = parseFloat(document.getElementById(`rate-${k}`)?.value);
-            state.rates[k] = isNaN(val) || val < 0 ? 0 : val;
+            const val = Number(document.getElementById(`rate-${k}`)?.value);
+            if (!Number.isNaN(val) && val >= 0) state.rates[k] = val;
           }
+          delete state.rates.addonPageNumberFlat;
+          state.rates.ratesVersion = 4;
           if (saveState()) {
-            toast('Tarif berhasil disimpan dan langsung sinkron ke Portal Klien!');
+            toast('Tarif layanan berhasil disimpan & langsung aktif di index.html!');
             render();
           }
         },
         resetRatesDefault() {
           state.rates = getDefaultState().rates;
           if (saveState()) {
-            toast('Tarif dikembalikan ke default (Makalah & TB Rp 1.000/hal, Laprak Rp 25.000/modul).');
+            toast('Tarif dikembalikan ke default (Makalah Rp 5.000/bab, TB Rp 10.000/bab, Laprak Rp 25.000/modul, Page Number Rp 1.000/hal).');
             render();
           }
         },
-        async uploadQris(ch, input) {
-          const file = input?.files?.[0];
+        async uploadQris(channel, input) {
+          const file = input.files?.[0];
           if (!file) return;
           try {
             const dataUrl = await compressImageFile(file);
-            const imgKey = ch === 'bri' ? 'briQrisImage' : 'danaQrisImage';
-            state.settings[imgKey] = dataUrl;
+            const key = channel === 'bri' ? 'briQrisImage' : 'danaQrisImage';
+            state.settings[key] = dataUrl;
             if (saveState()) {
-              toast(`Gambar ${ch === 'bri' ? 'BRI QRIS' : 'DANA Bisnis'} berhasil diunggah!`);
+              toast(`Gambar QRIS ${channel === 'bri' ? 'BRI' : 'DANA Bisnis'} berhasil diunggah!`);
               render();
             }
           } catch (err) {
             toast(err.message || 'Gagal memproses gambar QRIS.', 'error');
+          } finally {
+            input.value = '';
           }
-          input.value = '';
         },
-        removeQris(ch) {
-          const imgKey = ch === 'bri' ? 'briQrisImage' : 'danaQrisImage';
-          state.settings[imgKey] = '';
+        removeQris(channel) {
+          state.settings[channel === 'bri' ? 'briQrisImage' : 'danaQrisImage'] = '';
           saveState();
-          toast(`Gambar ${ch === 'bri' ? 'BRI QRIS' : 'DANA Bisnis'} dihapus.`);
+          toast('Gambar QRIS dihapus.');
           render();
         },
         saveStudioSettings(e) {
           e.preventDefault();
-          const s = state.settings;
-          s.studioName = (document.getElementById('set-studioName')?.value || 'ZeroRev').trim() || 'ZeroRev';
-          s.whatsapp = normalizeWa(document.getElementById('set-whatsapp')?.value || DEFAULT_WA) || DEFAULT_WA;
-          s.mdrPercent = Math.max(0, parseFloat(document.getElementById('set-mdrPercent')?.value) || 0);
-          s.maxRevisions = Math.max(0, parseInt(document.getElementById('set-maxRevisions')?.value, 10) || 4);
-          s.danaMerchant = (document.getElementById('set-danaMerchant')?.value || '').trim();
-          s.danaNmid = (document.getElementById('set-danaNmid')?.value || '').trim();
-          s.briMerchant = (document.getElementById('set-briMerchant')?.value || '').trim();
-          s.briNmid = (document.getElementById('set-briNmid')?.value || '').trim();
-          for (const o of state.orders) recalcOrderMdr(o);
+          state.settings.studioName = document.getElementById('set-studioName').value.trim() || 'ZeroRev';
+          state.settings.whatsapp = normalizeWa(document.getElementById('set-whatsapp').value) || DEFAULT_WA;
+          state.settings.mdrPercent = Math.max(0, Number(document.getElementById('set-mdrPercent').value) || 0);
+          state.settings.maxRevisions = Math.max(0, Number(document.getElementById('set-maxRevisions').value) || 4);
+          state.settings.danaMerchant = document.getElementById('set-danaMerchant').value.trim() || 'DANA Bisnis';
+          state.settings.danaNmid = document.getElementById('set-danaNmid').value.trim();
+          state.settings.briMerchant = document.getElementById('set-briMerchant').value.trim() || 'BRI QRIS';
+          state.settings.briNmid = document.getElementById('set-briNmid').value.trim();
+          state.orders.forEach(o => recalcOrderMdr(o));
           if (saveState()) {
-            toast('Pengaturan studio & info QRIS berhasil disimpan!');
+            toast('Pengaturan studio & QRIS berhasil disimpan!');
             render();
           }
         },
         exportBackup() {
-          const blob = new Blob([JSON.stringify({ studioState: state, exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' });
+          const payload = { exportedAt: new Date().toISOString(), app: 'ZeroRev', data: state };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
@@ -1479,40 +1507,48 @@
           toast('File backup JSON berhasil diunduh.');
         },
         importBackup(input) {
-          const file = input?.files?.[0];
+          const file = input.files?.[0];
           if (!file) return;
           const reader = new FileReader();
           reader.onload = () => {
             try {
-              const parsed = JSON.parse(String(reader.result));
-              const incoming = parsed.studioState || parsed;
-              if (!incoming || !incoming.settings || !incoming.rates) throw new Error('Struktur JSON tidak sesuai.');
-              state = incoming;
+              const parsed = JSON.parse(String(reader.result || '{}'));
+              const data = parsed.data && typeof parsed.data === 'object' ? parsed.data : parsed;
+              if (!data || (!Array.isArray(data.orders) && !data.rates && !data.settings)) {
+                throw new Error('Format JSON tidak dikenali.');
+              }
+              const def = getDefaultState();
+              state = {
+                settings: { ...def.settings, ...(data.settings || {}) },
+                rates: { ...def.rates, ...(data.rates || {}) },
+                orders: Array.isArray(data.orders) ? data.orders : []
+              };
               if (saveState()) {
                 toast('Backup berhasil dipulihkan!');
                 render();
               }
-            } catch {
-              toast('File backup JSON tidak valid.', 'error');
+            } catch (err) {
+              toast(err.message || 'Gagal membaca file JSON.', 'error');
+            } finally {
+              input.value = '';
             }
           };
           reader.readAsText(file);
-          input.value = '';
         },
         async changeAdminPassword(e) {
           e.preventDefault();
-          const p1 = document.getElementById('new-admin-pw')?.value || '';
-          const p2 = document.getElementById('new-admin-pw2')?.value || '';
-          if (p1.length < 6) return toast('Kata sandi baru minimal 6 karakter.', 'warning');
-          if (p1 !== p2) return toast('Ulangi kata sandi tidak cocok.', 'warning');
+          const p1 = document.getElementById('new-admin-pw').value;
+          const p2 = document.getElementById('new-admin-pw2').value;
+          if (p1.length < 6) return toast('Minimal 6 karakter.', 'warning');
+          if (p1 !== p2) return toast('Konfirmasi kata sandi tidak cocok.', 'warning');
           try {
             const hash = await sha256(p1);
             if (setAdminAuth(hash)) {
-              toast('Kata sandi admin berhasil diperbarui.');
-              render();
+              toast('Kata sandi admin berhasil diperbarui!');
+              e.target.reset();
             }
           } catch {
-            toast('Browser memerlukan HTTPS atau localhost.', 'error');
+            toast('Browser tidak mendukung enkripsi lokal.', 'error');
           }
         }
       };
