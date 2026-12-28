@@ -36,21 +36,33 @@ Proyek ini dikembangkan melalui dua fase rekayasa sistem:
 
 ---
 
-## Alur Kerja Sistem
+## 🔄 Alur Kerja Sistem
 
 ```mermaid
-flowchart LR
-    A["1. Hitung Estimasi<br/>(Kalkulator Volume & Add-on)"] --> B["2. Buat Pesanan<br/>(Unggah Panduan / Link Drive)"]
-    B --> C["3. Pembayaran DP 50%<br/>(QRIS Dinamis)"]
-    C --> D["4. Verifikasi & Pengerjaan<br/>(Tracking Kode Order)"]
-    D --> E["5. Preview PDF (Watermark)<br/>& Revisi Minor"]
-    E --> F["6. Pelunasan 50%<br/>& File Final Terkirim"]
+flowchart TD
+    subgraph FASE_1 ["1️⃣ Fase Pemesanan (Portal Klien)"]
+        A["🧮 <b>Hitung Estimasi Biaya</b><br/>Pilih Paket & Add-on Otomatis"] --> B["📂 <b>Lengkapi Data & Panduan</b><br/>Upload Format Kampus / Link Drive"]
+    end
+
+    subgraph FASE_2 ["2️⃣ Fase Transaksi & Validasi"]
+        B --> C["💳 <b>Pembayaran DP 50%</b><br/>Scan QRIS Dinamis & Konfirmasi"]
+        C --> D{"🛡️ <b>Verifikasi Admin</b><br/>Validasi Pembayaran & Antrean"}
+    end
+
+    subgraph FASE_3 ["3️⃣ Fase Pengerjaan & Serah Terima"]
+        D -- "Terverifikasi" --> E["⚙️ <b>Proses Layouting & Tracking</b><br/>Pantau Real-Time via Kode Order"]
+        E --> F["📄 <b>Preview PDF (Watermark)</b><br/>Cek Hasil & Revisi Minor"]
+        F --> G["✅ <b>Pelunasan 50% & Selesai</b><br/>File Final Siap Diunduh"]
+    end
+
+    D -- "Dibatalkan" --> H["❌ <b>Pesanan Dibatalkan</b>"]
+
+    style FASE_1 fill:#1e1b4b,stroke:#6366f1,stroke-width:2px,color:#e0e7ff
+    style FASE_2 fill:#0f172a,stroke:#0ea5e9,stroke-width:2px,color:#e0f2fe
+    style FASE_3 fill:#042f2e,stroke:#14b8a6,stroke-width:2px,color:#ccfbf1
+    style H fill:#450a0a,stroke:#f43f5e,stroke-width:1px,color:#ffe4e6
 ```
 
-Tahap status pengerjaan yang didukung oleh sistem:
-`Antre / Menunggu DP` → `Dikerjakan` → `Preview PDF (Watermark)` → `Revisi Minor / Menunggu Pelunasan` → `Selesai & File Terkirim` (dengan opsi `Dibatalkan` pada manajemen admin).
-
----
 
 ## Fitur Utama Sistem
 
