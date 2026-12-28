@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ZeroRev — Jasa Rapikan &amp; Layout Dokumen Akademik</title>
+  <title>ZeroRev — Portal Pemesanan & Tracking</title>
 
   <script>
     try {
@@ -56,36 +56,765 @@
     html.dark ::-webkit-scrollbar-thumb { background: #334155; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .fade-in { animation: fadeIn 0.22s ease-out; }
+    .fade-in { animation: fadeIn 0.2s ease-out; }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(6px); }
+      from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
 
-  <!-- HEADER & NAVIGASI -->
-  <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="h-16 flex items-center justify-between gap-2.5">
-        <button type="button" onclick="app.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <path d="m9 15 2 2 4-4"/>
-            </svg>
-          </div>
-          <div class="leading-tight min-w-0">
-            <div class="flex items-center gap-2">
-              <span id="header-studio-name" class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">ZeroRev</span>
-              <span class="px-1.5 py-0.5 rounded-md bg-teal-100 dark:bg-teal-950 text-teal-700 dark:text-teal-300 text-[10px] font-extrabold uppercase tracking-wider">Portal</span>
-            </div>
-            <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block truncate">Jasa Rapikan &amp; Layout Tugas Akademik</div>
-          </div>
-        </button>
+  <header id="app-header" class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800"></header>
 
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          <div id="header-auth-area" class="flex items-center gap-1.5"></div>
-          <button id="theme-toggle-btn" type="button"
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
+    <div id="app-view" class="fade-in"></div>
+  </main>
+
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 mt-auto">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
+      <div><strong id="footer-studio-name" class="text-slate-800 dark:text-slate-100">ZeroRev</strong> — Jasa Perapian &amp; Tata Letak Dokumen Akademik.</div>
+      <div>Sistem pembayaran aman: <b>DP 50%</b> di awal, <b>Pelunasan 50%</b> setelah preview PDF.</div>
+    </div>
+  </footer>
+
+  <!-- MODAL ZOOM QRIS -->
+  <div id="qris-zoom-modal" onclick="app.closeQrisZoom()" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm p-4 overflow-y-auto items-center justify-center"></div>
+
+  <!-- MODAL AKUN KLIEN -->
+  <div id="auth-modal" onclick="app.closeAuthModal()" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto items-center justify-center"></div>
+
+  <!-- TOAST ROOT -->
+  <div id="toast-root" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const STORAGE_KEY = 'zerorev_studio_v1';
+      const USERS_KEY = 'zerorev_client_users_v1';
+      const SESSION_USER_KEY = 'zerorev_client_session_v1';
+      const MY_ORDERS_KEY = 'zerorev_my_order_ids_v1';
+      const THEME_KEY = 'zerorev_theme_v1';
+      const DEFAULT_WA = '6285861898261';
+      const OLD_PLACEHOLDER_WA = '6281234567890';
+      const MAX_FORMAT_FILE_BYTES = 1.2 * 1024 * 1024;
+
+      const STAGES = [
+        { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
+        { key: 'Dikerjakan', short: 'Dikerjakan' },
+        { key: 'Preview PDF (Watermark)', short: 'Preview PDF' },
+        { key: 'Revisi Minor / Menunggu Pelunasan', short: 'Revisi / Sisa' },
+        { key: 'Selesai & File Terkirim', short: 'Selesai' }
+      ];
+
+      const SERVICE_META = {
+        makalah: {
+          key: 'makalah',
+          name: 'Makalah & Resume',
+          shortDesc: 'Perapian heading, daftar isi otomatis, margin, dan tata letak bab.',
+          unitLabel: 'Bab',
+          defaultQty: 3,
+          defaultPnPages: 12,
+          quickQty: [2, 3, 4, 5]
+        },
+        laprak: {
+          key: 'laprak',
+          name: 'Laporan Praktikum (Laprak)',
+          shortDesc: 'Format sesuai panduan praktikum kampus/jurusan, tabel & lampiran rapi.',
+          unitLabel: 'Modul',
+          defaultQty: 1,
+          defaultPnPages: 15,
+          quickQty: [1, 2, 3, 5]
+        },
+        tb: {
+          key: 'tb',
+          name: 'Laporan Tugas Besar (TB)',
+          shortDesc: 'Dokumen kompleks multi-bab lengkap dengan daftar tabel/gambar & lampiran.',
+          unitLabel: 'Bab',
+          defaultQty: 4,
+          defaultPnPages: 25,
+          quickQty: [3, 4, 5, 6]
+        },
+        logbook: {
+          key: 'logbook',
+          name: 'Logbook',
+          shortDesc: 'Perapian tabel harian/pertemuan, tanda tangan, dan lampiran dokumentasi.',
+          unitLabel: 'Lembar / Pertemuan',
+          defaultQty: 10,
+          defaultPnPages: 10,
+          quickQty: [7, 10, 14, 20]
+        },
+        ppt: {
+          key: 'ppt',
+          name: 'PPT Presentasi Kelompok',
+          shortDesc: 'Desain slide bersih, konsisten, dan mudah dibaca saat presentasi kelas.',
+          unitLabel: 'Slide',
+          defaultQty: 12,
+          defaultPnPages: 0,
+          quickQty: [8, 10, 12, 15, 20]
+        }
+      };
+
+      const PAPER_KEYS = ['A4', 'A5', 'Folio / F4', 'Tanpa Cetak'];
+      const PPT_RATIOS = [
+        { key: '16:9 (Widescreen)', desc: 'Standar proyektor & layar laptop modern.' },
+        { key: '4:3 (Klasik)', desc: 'Cocok untuk layar lama atau format cetak handout.' }
+      ];
+
+      function isRealNmid(val) {
+        const s = String(val || '').trim();
+        if (!s) return false;
+        const low = s.toLowerCase();
+        return !(low.includes('isi nmid') || low === '-' || low === 'belum diisi');
+      }
+
+      function safeHref(url) {
+        const s = String(url || '').trim();
+        return (s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function safeImageSrc(src) {
+        const s = String(src || '').trim();
+        return (s.startsWith('data:image/') || s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes) || 0;
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function getDefaultState() {
+        return {
+          settings: {
+            studioName: 'ZeroRev',
+            whatsapp: DEFAULT_WA,
+            mdrPercent: 0.7,
+            maxRevisions: 4,
+            danaMerchant: 'DANA Bisnis — ZeroRev',
+            danaNmid: 'ID1026675835270',
+            danaQrisImage: '',
+            briMerchant: 'BRI QRIS — ZeroRev',
+            briNmid: '',
+            briQrisImage: ''
+          },
+          rates: {
+            ratesVersion: 4,
+            makalahBase: 0, makalahPerUnit: 5000,
+            laprakBase: 0, laprakPerUnit: 25000,
+            tbBase: 0, tbPerUnit: 10000,
+            logbookMin: 15000, logbookPerUnit: 3000,
+            pptBase: 0, pptPerUnit: 3000,
+            paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
+            addonPageNumberPerPage: 1000,
+            addonMendeleyPer10: 15000,
+            addonExcelFlat: 20000,
+            addonBaganPerItem: 12000,
+            addonEquationFlat: 15000,
+            addonBundelLogbook: 15000,
+            expressPercent: 50
+          },
+          orders: []
+        };
+      }
+
+      function loadState() {
+        const def = getDefaultState();
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+              let migrated = false;
+              const mergedSettings = { ...def.settings, ...(parsed.settings || {}) };
+              if (!mergedSettings.whatsapp || mergedSettings.whatsapp === OLD_PLACEHOLDER_WA) {
+                mergedSettings.whatsapp = DEFAULT_WA;
+                migrated = true;
+              }
+              if (!isRealNmid(mergedSettings.danaNmid)) {
+                mergedSettings.danaNmid = def.settings.danaNmid;
+                migrated = true;
+              }
+              if (!isRealNmid(mergedSettings.briNmid) && mergedSettings.briNmid !== '') {
+                mergedSettings.briNmid = '';
+                migrated = true;
+              }
+
+              const mergedRates = { ...def.rates, ...(parsed.rates || {}) };
+              if (!parsed.rates || !(Number(parsed.rates.ratesVersion) >= 4)) {
+                mergedRates.makalahBase = 0;
+                mergedRates.makalahPerUnit = 5000;
+                mergedRates.tbBase = 0;
+                mergedRates.tbPerUnit = 10000;
+                mergedRates.addonPageNumberPerPage =
+                  parsed.rates && !isNaN(Number(parsed.rates.addonPageNumberPerPage))
+                    ? Math.max(0, Number(parsed.rates.addonPageNumberPerPage))
+                    : 1000;
+                delete mergedRates.addonPageNumberFlat;
+                mergedRates.ratesVersion = 4;
+                migrated = true;
+              }
+              if (mergedRates.addonPageNumberPerPage === undefined || mergedRates.addonPageNumberPerPage === null || isNaN(Number(mergedRates.addonPageNumberPerPage))) {
+                mergedRates.addonPageNumberPerPage = 1000;
+                migrated = true;
+              }
+
+              const nextState = {
+                settings: mergedSettings,
+                rates: mergedRates,
+                orders: Array.isArray(parsed.orders) ? parsed.orders : []
+              };
+              if (migrated) {
+                try { localStorage.setItem(STORAGE_KEY, JSON.stringify(nextState)); } catch {}
+              }
+              return nextState;
+            }
+          }
+        } catch (err) {
+          console.warn('Gagal membaca localStorage:', err);
+        }
+        return def;
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function loadUsers() {
+        try {
+          const raw = localStorage.getItem(USERS_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+      }
+
+      function saveUsers(users) {
+        try { localStorage.setItem(USERS_KEY, JSON.stringify(users)); } catch {}
+      }
+
+      function getCurrentUser() {
+        try {
+          const raw = localStorage.getItem(SESSION_USER_KEY);
+          return raw ? JSON.parse(raw) : null;
+        } catch { return null; }
+      }
+
+      function setCurrentUser(u) {
+        try {
+          if (u) localStorage.setItem(SESSION_USER_KEY, JSON.stringify(u));
+          else localStorage.removeItem(SESSION_USER_KEY);
+        } catch {}
+      }
+
+      function loadMyOrderIds() {
+        try {
+          const raw = localStorage.getItem(MY_ORDERS_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch { return []; }
+      }
+
+      function rememberMyOrderId(id) {
+        const list = loadMyOrderIds();
+        if (!list.includes(id)) {
+          list.unshift(id);
+          try { localStorage.setItem(MY_ORDERS_KEY, JSON.stringify(list.slice(0, 50))); } catch {}
+        }
+      }
+
+      async function sha256(text) {
+        if (!window.crypto || !window.crypto.subtle) throw new Error('NO_WEB_CRYPTO');
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
+      function getTheme() {
+        try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
+      }
+
+      function applyTheme(theme) {
+        const isDark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', isDark);
+        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+        try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch {}
+      }
+
+      const formatRp = (num) => 'Rp ' + Math.round(Number(num) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const esc = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+      const todayISO = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
+      const nowShortLabel = () => {
+        const d = new Date();
+        return `${d.getDate()} ${d.toLocaleDateString('id-ID', { month: 'short' })}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+
+      function normalizeWa(num) {
+        let d = String(num || '').replace(/\D/g, '');
+        if (d.startsWith('0')) d = '62' + d.slice(1);
+        else if (d.startsWith('8')) d = '62' + d;
+        return d;
+      }
+
+      function getAdminWa() {
+        return normalizeWa(state.settings.whatsapp || DEFAULT_WA) || DEFAULT_WA;
+      }
+
+      function formatDeadline(val) {
+        if (!val) return '-';
+        try {
+          const [datePart, timePart] = String(val).replace('T', ' ').split(' ');
+          const [y, m, d] = datePart.split('-').map(Number);
+          const dateStr = new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+          return timePart ? `${dateStr}, ${timePart.slice(0, 5)} WIB` : dateStr;
+        } catch { return val; }
+      }
+
+      function getDefaultDeadline() {
+        const d = new Date();
+        d.setDate(d.getDate() + 2);
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T18:00`;
+      }
+
+      function generateOrderCode() {
+        let maxN = 2600;
+        for (const o of state.orders) {
+          const m = String(o.id).match(/ZR-(\d+)/i);
+          if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+        }
+        return `ZR-${maxN + 1}`;
+      }
+
+      function toast(message, type = 'success') {
+        const root = document.getElementById('toast-root');
+        const el = document.createElement('div');
+        const map = {
+          success: 'bg-slate-900 dark:bg-slate-800 text-white border-teal-500/40',
+          warning: 'bg-amber-600 text-white border-amber-400',
+          error: 'bg-rose-600 text-white border-rose-400'
+        };
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
+        el.textContent = message;
+        root.appendChild(el);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3200);
+      }
+
+      function copyText(text, successMsg = 'Berhasil disalin!') {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => toast(successMsg)).catch(() => fallbackCopy(text, successMsg));
+        } else {
+          fallbackCopy(text, successMsg);
+        }
+      }
+
+      function fallbackCopy(text, successMsg) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); toast(successMsg); } catch { toast('Gagal menyalin teks.', 'warning'); }
+        ta.remove();
+      }
+
+      function stageBadgeClass(stage) {
+        switch (stage) {
+          case 'Antre / Menunggu DP': return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+          case 'Dikerjakan': return 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800';
+          case 'Preview PDF (Watermark)': return 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800';
+          case 'Revisi Minor / Menunggu Pelunasan': return 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
+          case 'Selesai & File Terkirim': return 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800';
+          default: return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+        }
+      }
+
+      function payBadge(status, label) {
+        if (status === 'verified') return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">${esc(label)}: Lunas</span>`;
+        if (status === 'pending_verify') return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">${esc(label)}: Cek Bukti</span>`;
+        return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">${esc(label)}: Belum</span>`;
+      }
+
+      function getPageNumberRate() {
+        const val = state.rates.addonPageNumberPerPage;
+        return (val === undefined || val === null || isNaN(Number(val))) ? 1000 : Math.max(0, Number(val));
+      }
+
+      function getPaperFee(paper) {
+        const r = state.rates;
+        if (paper === 'A4') return Number(r.paperA4Fee) || 0;
+        if (paper === 'A5') return Number(r.paperA5Fee) || 0;
+        if (paper === 'Folio / F4') return Number(r.paperF4Fee) || 0;
+        return 0;
+      }
+
+      function getServiceUnitHint(sk) {
+        const r = state.rates;
+        if (sk === 'makalah') return `${formatRp(r.makalahPerUnit)} / bab`;
+        if (sk === 'laprak') return `${formatRp(r.laprakPerUnit)} / modul`;
+        if (sk === 'tb') return `${formatRp(r.tbPerUnit)} / bab`;
+        if (sk === 'logbook') return `${formatRp(r.logbookPerUnit)} / lembar (min. ${formatRp(r.logbookMin)})`;
+        if (sk === 'ppt') return `${formatRp(r.pptPerUnit)} / slide`;
+        return '';
+      }
+
+      function createFreshCalc() {
+        const u = getCurrentUser();
+        return {
+          step: 'service',
+          serviceKey: '',
+          qty: 3,
+          paperSize: '',
+          pptRatio: '',
+          paperSelected: false,
+          addons: {
+            pageNumber: false,
+            pageNumberQty: 12,
+            mendeley: false,
+            mendeleyRefs: 10,
+            excel: false,
+            bagan: false,
+            baganQty: 1,
+            equation: false,
+            bundelLogbook: false,
+            express: false
+          },
+          groupSplit: 1,
+          clientName: u?.name || '',
+          clientWa: u?.wa || '',
+          campusInfo: '',
+          title: '',
+          deadline: getDefaultDeadline(),
+          formatFile: null,
+          driveLink: ''
+        };
+      }
+
+      let state = loadState();
+      let calc = createFreshCalc();
+      let ui = {
+        theme: getTheme(),
+        view: 'home',
+        trackingSearch: '',
+        activePaymentOrderId: '',
+        paymentStage: 'dp',
+        qrisZoomOpen: false,
+        authModalMode: ''
+      };
+
+      applyTheme(ui.theme);
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === STORAGE_KEY || e.key === THEME_KEY) {
+          state = loadState();
+          ui.theme = getTheme();
+          applyTheme(ui.theme);
+          render();
+        }
+      });
+
+      function computeCalcPricing() {
+        const r = state.rates;
+        const lines = [];
+        const addonLabels = [];
+        const sk = calc.serviceKey;
+        const qty = Math.max(1, parseInt(calc.qty, 10) || 1);
+        let base = 0;
+
+        if (sk) {
+          const meta = SERVICE_META[sk];
+          if (sk === 'makalah') base = (Number(r.makalahBase) || 0) + qty * (Number(r.makalahPerUnit) || 0);
+          else if (sk === 'laprak') base = (Number(r.laprakBase) || 0) + qty * (Number(r.laprakPerUnit) || 0);
+          else if (sk === 'tb') base = (Number(r.tbBase) || 0) + qty * (Number(r.tbPerUnit) || 0);
+          else if (sk === 'logbook') base = Math.max(Number(r.logbookMin) || 0, qty * (Number(r.logbookPerUnit) || 0));
+          else if (sk === 'ppt') base = (Number(r.pptBase) || 0) + qty * (Number(r.pptPerUnit) || 0);
+          lines.push({ label: `${meta.name} (${qty} ${meta.unitLabel})`, amount: base });
+        }
+
+        let paperFee = 0;
+        if (sk && sk !== 'ppt' && calc.paperSelected && calc.paperSize) {
+          paperFee = getPaperFee(calc.paperSize);
+          if (paperFee > 0) lines.push({ label: `Ukuran kertas ${calc.paperSize}`, amount: paperFee });
+        }
+
+        let addonsTotal = 0;
+        const a = calc.addons;
+        const isPpt = sk === 'ppt';
+
+        if (!isPpt && a.pageNumber) {
+          const pnQty = Math.max(1, parseInt(a.pageNumberQty, 10) || 1);
+          const amt = pnQty * getPageNumberRate();
+          addonsTotal += amt;
+          addonLabels.push(`Page Number (${pnQty} hal)`);
+          lines.push({ label: `Page Number (${pnQty} hal)`, amount: amt });
+        }
+        if (!isPpt && a.mendeley) {
+          const refs = Math.max(1, parseInt(a.mendeleyRefs, 10) || 1);
+          const amt = Math.ceil(refs / 10) * (Number(r.addonMendeleyPer10) || 0);
+          addonsTotal += amt;
+          addonLabels.push(`Mendeley (${refs} ref)`);
+          lines.push({ label: `Mendeley (${refs} ref)`, amount: amt });
+        }
+        if (a.excel) {
+          const amt = Number(r.addonExcelFlat) || 0;
+          addonsTotal += amt;
+          addonLabels.push('Tabel & Grafik Excel');
+          lines.push({ label: 'Tabel & Grafik Excel', amount: amt });
+        }
+        if (a.bagan) {
+          const bgQty = Math.max(1, parseInt(a.baganQty, 10) || 1);
+          const amt = bgQty * (Number(r.addonBaganPerItem) || 0);
+          addonsTotal += amt;
+          addonLabels.push(`Bagan / Flowchart (${bgQty} item)`);
+          lines.push({ label: `Bagan / Flowchart (${bgQty} item)`, amount: amt });
+        }
+        if (!isPpt && a.equation) {
+          const amt = Number(r.addonEquationFlat) || 0;
+          addonsTotal += amt;
+          addonLabels.push('Equation / Rumus');
+          lines.push({ label: 'Equation / Rumus', amount: amt });
+        }
+        if (sk === 'tb' && a.bundelLogbook) {
+          const amt = Number(r.addonBundelLogbook) || 0;
+          addonsTotal += amt;
+          addonLabels.push('Bundel Logbook TB');
+          lines.push({ label: 'Bundel Logbook TB', amount: amt });
+        }
+
+        const subtotal = base + paperFee + addonsTotal;
+        const expressPct = Number(r.expressPercent) || 0;
+        const expressFee = a.express ? Math.round(subtotal * (expressPct / 100)) : 0;
+        if (a.express) {
+          addonLabels.push('Express < 24 Jam');
+          lines.push({ label: `Express < 24 Jam (+${expressPct}%)`, amount: expressFee });
+        }
+
+        const total = subtotal + expressFee;
+        const dpAmount = Math.round(total * 0.5);
+        const finalAmount = total - dpAmount;
+        return { lines, addonLabels, subtotal, expressFee, total, dpAmount, finalAmount };
+      }
+
+      function buildOrderDetailText(o) {
+        const lines = [
+          `*PESANAN ${state.settings.studioName || 'ZeroRev'}*`,
+          `Kode Order: *${o.id}*`,
+          `Nama: ${o.clientName}`,
+          `No. WA: ${o.clientWa}`,
+          `Judul: ${o.title}`,
+          `Layanan: ${o.serviceName} (${o.qty} ${o.unitLabel})`,
+          `${o.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}: ${o.pptRatio || o.paperSize || '-'}`,
+          `Add-on: ${o.addonsSummary || 'Tidak ada'}`,
+          `Deadline: ${formatDeadline(o.deadline)}`,
+          o.campusInfo ? `Kampus/Jurusan: ${o.campusInfo}` : '',
+          o.formatFile?.name ? `File Format: ${o.formatFile.name}` : '',
+          o.driveLink ? `Link/Catatan: ${o.driveLink}` : '',
+          `Total: *${formatRp(o.total)}* (DP 50%: ${formatRp(o.dpAmount)} | Sisa 50%: ${formatRp(o.finalAmount)})`,
+          `Status: ${o.stage}`
+        ];
+        return lines.filter(Boolean).join('\n');
+      }
+
+      function renderHeader() {
+        const name = state.settings.studioName || 'ZeroRev';
+        const user = getCurrentUser();
+        const isDark = ui.theme === 'dark';
+        document.getElementById('footer-studio-name').textContent = name;
+
+        const navItems = [
+          { key: 'home', label: 'Beranda' },
+          { key: 'order', label: 'Pesan Sekarang' },
+          { key: 'tracking', label: 'Tracking Order' }
+        ];
+
+        document.getElementById('app-header').innerHTML = `
+          <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="h-16 flex items-center justify-between gap-2.5">
+              <button onclick="app.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
+                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                    <polyline points="14 2 14 8 20 8"/>
+                    <path d="m9 15 2 2 4-4"/>
+                  </svg>
+                </div>
+                <div class="leading-tight min-w-0">
+                  <div class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">${esc(name)}</div>
+                  <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block truncate">Perapian Dokumen Akademik</div>
+                </div>
+              </button>
+
+              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+                <button type="button" onclick="app.toggleTheme()" title="Ganti Tema Terang / Gelap" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+                  ${isDark
+                    ? `<svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span class="hidden sm:inline">Terang</span>`
+                    : `<svg class="w-4 h-4 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="hidden sm:inline">Gelap</span>`}
+                </button>
+                ${user ? `
+                  <div class="hidden sm:flex items-center gap-2 pl-2 border-l border-slate-200 dark:border-slate-700">
+                    <span class="text-xs font-bold text-slate-700 dark:text-slate-200 max-w-[120px] truncate">${esc(user.name)}</span>
+                    <button type="button" onclick="app.logoutClient()" class="px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400">Keluar</button>
+                  </div>
+                ` : `
+                  <button type="button" onclick="app.openAuthModal('login')" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Masuk</button>
+                `}
+              </div>
+            </div>
+
+            <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
+              ${navItems.map(t => `
+                <button onclick="app.setTab('${t.key}')" class="whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                  (ui.view === t.key || (t.key === 'tracking' && ui.view === 'payment'))
+                    ? 'bg-indigo-600 dark:bg-indigo-500 text-white shadow-sm'
+                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+                }">${t.label}</button>
+              `).join('')}
+            </nav>
+          </div>
+        `;
+      }
+
+      // 1. BERANDA
+      function renderHome(el) {
+        const name = state.settings.studioName || 'ZeroRev';
+        const waUrl = `https://wa.me/${getAdminWa()}?text=${encodeURIComponent(`Halo admin ${name}, saya mau tanya jasa perapian dokumen.`)}`;
+        el.innerHTML = `
+          <div class="space-y-8 fade-in">
+            <section class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-10 shadow-sm">
+              <div class="max-w-2xl space-y-4">
+                <span class="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
+                  Transparan • DP 50% • Preview PDF Dulu
+                </span>
+                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
+                  Rapikan Dokumen Kuliah &amp; Praktikum Tanpa Pusing Format
+                </h1>
+                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
+                  Hitung estimasi biaya langsung dari jenis layanan, jumlah bab/modul, ukuran kertas, dan add-on yang dibutuhkan. Lanjut bayar QRIS dan pantau progresnya di satu tempat.
+                </p>
+                <div class="flex flex-wrap items-center gap-3 pt-1">
+                  <button type="button" onclick="app.setTab('order')" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-sm font-extrabold shadow-sm transition">
+                    Mulai Pesan &amp; Hitung Harga →
+                  </button>
+                  <button type="button" onclick="app.setTab('tracking')" class="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold transition">
+                    Cek Tracking Order
+                  </button>
+                </div>
+              </div>
+            </section>
+
+            <section class="space-y-4">
+              <div class="flex items-end justify-between gap-2">
+                <div>
+                  <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Pilih Layanan</h2>
+                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Klik layanan untuk langsung masuk ke kalkulator pesanan.</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                ${Object.values(SERVICE_META).map(m => `
+                  <button type="button" onclick="app.startOrderWithService('${m.key}')" class="text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition flex flex-col justify-between gap-4">
+                    <div class="space-y-1.5">
+                      <div class="font-extrabold text-base text-slate-900 dark:text-white">${esc(m.name)}</div>
+                      <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(m.shortDesc)}</p>
+                    </div>
+                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(getServiceUnitHint(m.key))}</span>
+                      <span class="text-xs font-bold text-slate-400">Pilih →</span>
+                    </div>
+                  </button>
+                `).join('')}
+              </div>
+            </section>
+
+            <section class="bg-slate-900 dark:bg-slate-900 rounded-3xl border border-slate-800 p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div class="space-y-1">
+                <h2 class="text-base sm:text-lg font-extrabold">Butuh konsultasi format dulu?</h2>
+                <p class="text-xs sm:text-sm text-slate-300">Kirim contoh panduan kampus atau tanyakan estimasi pengerjaan langsung ke WhatsApp admin.</p>
+              </div>
+              <a href="${waUrl}" target="_blank" rel="noopener" class="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-extrabold shrink-0 transition">
+                Chat WhatsApp Admin
+              </a>
+            </section>
+          </div>
+        `;
+      }
+
+      // 2. KALKULATOR & FORM ORDER
+      function renderOrderSidebar(pricing) {
+        const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
+        return `
+          <aside class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 lg:sticky lg:top-28">
+            <div class="flex items-center justify-between">
+              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Ringkasan Biaya</h2>
+              ${meta ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">${esc(meta.unitLabel)}</span>` : ''}
+            </div>
+
+            ${pricing.lines.length ? `
+              <div class="space-y-2 text-xs">
+                ${pricing.lines.map(l => `
+                  <div class="flex items-start justify-between gap-3">
+                    <span class="text-slate-600 dark:text-slate-300 leading-snug">${esc(l.label)}</span>
+                    <span class="font-bold text-slate-900 dark:text-white tabular-nums shrink-0">${formatRp(l.amount)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            ` : `
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
+                Pilih layanan utama untuk mulai menghitung estimasi biaya.
+              </div>
+            `}
+
+            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-extrabold text-slate-900 dark:text-white">Total Estimasi</span>
+                <span class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(pricing.total)}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>DP 50%</span>
+                <span class="font-bold tabular-nums">${formatRp(pricing.dpAmount)}</span>
+              </div>
+              <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                <span>Pelunasan 50%</span>
+                <span class="font-bold tabular-nums">${formatRp(pricing.finalAmount)}</span>
+              </div>
+              ${calc.groupSplit > 1 && pricing.total > 0 ? `
+                <div class="p-2.5 mt-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
+                  <span class="text-teal-800 dark:text-teal-200 font-semibold">Patungan (${calc.groupSplit} org)</span>
+                  <span class="font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">≈ ${formatRp(Math.ceil(pricing.total / calc.groupSplit))}/org</span>
+                </div>
+              ` : ''}
+            </div>
+          </aside>
+        `;
+      }
+
+      function updateSidebarOnly() {
+        const wrap = document.getElementById('order-sidebar-wrap');
+        if (wrap) wrap.innerHTML = renderOrderSidebar(computeCalcPricing());
+      }
+
+      function renderOrderStepTabs() {
+        const steps = [
+          { key: 'service', label: '1. Layanan', unlocked: true, done: Boolean(calc.serviceKey) },
+          { key: 'paper', label: calc.serviceKey === 'ppt' ? '2. Rasio Slide' : '2. Ukuran Kertas', unlocked: Boolean(calc.serviceKey), done: Boolean(calc.paperSelected) },
+          { key: 'addons', label: '3. Add-on', unlocked: Boolean(calc.serviceKey && calc.paperSelected), done: calc.step === 'details' },
+          { key: 'details', label: '4. Data & Draf', unlocked: Boolean(calc.serviceKey && calc.paperSelected), done: false }
+        ];
+        return `
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
+            ${steps.map(st => {
+              const isActive = calc.step === st.key;
+              const isDone = st.done && !isActive;
+              return `
+                <button type="button" ${st.unlocked ? '' : 'disabled'} onclick="app.goToStep('${st.key}')" class="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
+                  isActive
+                    ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
+                    : isDone
+                      ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal
