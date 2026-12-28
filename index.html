@@ -817,4 +817,1202 @@
                   isActive
                     ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
                     : isDone
-                      ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal
+                      ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60'
+                      : st.unlocked
+                        ? 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                        : 'bg-slate-100 dark:bg-slate-900/50 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-800 cursor-not-allowed'
+                }">
+                  ${isDone ? `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : `<span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-current opacity-50'}"></span>`}
+                  <span>${st.label}</span>
+                </button>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderOrder(el) {
+        const pricing = computeCalcPricing();
+        const r = state.rates;
+        const pnRate = getPageNumberRate();
+        const isPpt = calc.serviceKey === 'ppt';
+        const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb';
+        const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
+        let stepBody = '';
+
+        if (calc.step === 'service') {
+          stepBody = `
+            <div class="space-y-5 fade-in">
+              <div>
+                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Pilih Layanan Utama</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Pilih jenis dokumen yang ingin dirapikan untuk membuka pengaturan jumlah &amp; langkah berikutnya.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                ${Object.values(SERVICE_META).map(m => {
+                  const selected = calc.serviceKey === m.key;
+                  return `
+                    <button type="button" onclick="app.selectService('${m.key}')" class="text-left p-4 rounded-2xl border-2 transition ${
+                      selected
+                        ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
+                    }">
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(m.name)}</div>
+                        ${selected
+                          ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold shrink-0">Dipilih</span>`
+                          : ((m.key === 'laprak' || m.key === 'tb') ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold shrink-0">+ Format</span>` : '')
+                        }
+                      </div>
+                      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${esc(m.shortDesc)}</p>
+                      <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-3 tabular-nums">${esc(getServiceUnitHint(m.key))}</div>
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${meta ? `
+                <div id="qty-reveal-box" class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4 fade-in">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                      <label for="calc-qty" class="block text-sm font-extrabold text-slate-900 dark:text-white">Jumlah ${esc(meta.unitLabel)}</label>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Sesuaikan jumlah ${esc(meta.unitLabel.toLowerCase())} dokumenmu.</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <button type="button" onclick="app.stepQty(-1)" class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">−</button>
+                      <input id="calc-qty" type="number" min="1" value="${calc.qty}" oninput="app.setQty(this.value, false)" class="w-20 text-center px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-base font-extrabold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <button type="button" onclick="app.stepQty(1)" class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">+</button>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    ${meta.quickQty.map(q => `
+                      <button type="button" onclick="app.setQty(${q}, true)" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${Number(calc.qty) === q ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">${q} ${esc(meta.unitLabel.split(' ')[0])}</button>
+                    `).join('')}
+                  </div>
+                  <div class="flex justify-end pt-1">
+                    <button type="button" onclick="app.goToStep('paper')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                      Lanjut ke ${isPpt ? 'Rasio Slide' : 'Ukuran Kertas'} →
+                    </button>
+                  </div>
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        if (calc.step === 'paper') {
+          stepBody = `
+            <div class="space-y-5 fade-in">
+              <div>
+                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${isPpt ? 'Rasio Slide Presentasi' : 'Ukuran Kertas'}</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
+                  ${isPpt ? 'Pilih rasio layar slide PPT agar tata letak proporsional saat ditampilkan.' : 'Pilih ukuran kertas dokumen sesuai panduan kampus atau format cetak.'}
+                </p>
+              </div>
+
+              ${isPpt ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  ${PPT_RATIOS.map(rt => {
+                    const selected = calc.paperSelected && calc.pptRatio === rt.key;
+                    return `
+                      <button type="button" onclick="app.selectPptRatio('${rt.key}')" class="text-left p-5 rounded-2xl border-2 transition ${
+                        selected
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
+                      }">
+                        <div class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(rt.key)}</div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${esc(rt.desc)}</p>
+                        <div class="text-xs font-bold text-teal-700 dark:text-teal-400 mt-3">Termasuk dalam tarif slide</div>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  ${PAPER_KEYS.map(p => {
+                    const fee = getPaperFee(p);
+                    const selected = calc.paperSelected && calc.paperSize === p;
+                    const note = p === 'A4' ? 'Ukuran standar laporan & makalah kampus'
+                      : p === 'A5' ? 'Cocok untuk buku saku, modul ringkas, atau panduan'
+                      : p === 'Folio / F4' ? 'Ukuran kertas panjang (215 × 330 mm)'
+                      : 'Hanya file digital (Word / PDF tanpa margin cetak khusus)';
+                    return `
+                      <button type="button" onclick="app.selectPaper('${p}')" class="text-left p-4 rounded-2xl border-2 transition ${
+                        selected
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
+                          : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
+                      }">
+                        <div class="flex items-center justify-between gap-2">
+                          <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(p)}</span>
+                          <span class="text-xs font-extrabold ${fee > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-teal-700 dark:text-teal-400'} tabular-nums">${fee > 0 ? `+${formatRp(fee)}` : 'Gratis'}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${note}</p>
+                      </button>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <button type="button" onclick="app.goToStep('service')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
+                  ← Kembali
+                </button>
+                ${calc.paperSelected ? `
+                  <button id="paper-next-btn" type="button" onclick="app.goToStep('addons')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition fade-in">
+                    Lanjut ke Add-on →
+                  </button>
+                ` : `
+                  <span class="text-xs font-semibold text-slate-400 dark:text-slate-500">Pilih salah satu opsi di atas untuk lanjut</span>
+                `}
+              </div>
+            </div>
+          `;
+        }
+
+        if (calc.step === 'addons') {
+          const a = calc.addons;
+          const cardCls = (on) => on
+            ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40'
+            : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700';
+
+          stepBody = `
+            <div class="space-y-5 fade-in">
+              <div>
+                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Add-on &amp; Kebutuhan Khusus</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Opsional — aktifkan fitur tambahan yang diperlukan atau langsung lanjut jika tidak perlu.</p>
+              </div>
+
+              <div class="space-y-3">
+                ${!isPpt ? `
+                  <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.pageNumber)} space-y-3">
+                    <label class="flex items-start justify-between gap-3 cursor-pointer">
+                      <div class="flex items-start gap-3">
+                        <input type="checkbox" ${a.pageNumber ? 'checked' : ''} onchange="app.toggleAddon('pageNumber')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                        <div>
+                          <div class="text-sm font-extrabold text-slate-900 dark:text-white">Page Number</div>
+                          <p class="text-xs text-slate-500 dark:text-slate-400">Penomoran halaman terpisah (Romawi i, ii &amp; Angka 1, 2, 3 tanpa nomor di cover) — dihitung per halaman.</p>
+                        </div>
+                      </div>
+                      <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0">${formatRp(pnRate)}/hal</span>
+                    </label>
+                    ${a.pageNumber ? `
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                        <div class="flex items-center gap-2 text-xs">
+                          <label for="addon-pn-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah halaman:</label>
+                          <input id="addon-pn-qty" type="number" min="1" value="${a.pageNumberQty}" oninput="app.setAddonNumber('pageNumberQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                          <span class="text-slate-500 dark:text-slate-400">hal</span>
+                        </div>
+                        <span id="subtotal-pageNumberQty" class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.pageNumberQty, 10) || 1) * pnRate)}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+
+                  <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.mendeley)} space-y-3">
+                    <label class="flex items-start justify-between gap-3 cursor-pointer">
+                      <div class="flex items-start gap-3">
+                        <input type="checkbox" ${a.mendeley ? 'checked' : ''} onchange="app.toggleAddon('mendeley')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                        <div>
+                          <div class="text-sm font-extrabold text-slate-900 dark:text-white">Mendeley / Sitasi &amp; Daftar Pustaka</div>
+                          <p class="text-xs text-slate-500 dark:text-slate-400">Dihitung per kelipatan 10 referensi.</p>
+                        </div>
+                      </div>
+                      <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonMendeleyPer10)}/10 ref</span>
+                    </label>
+                    ${a.mendeley ? `
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                        <div class="flex items-center gap-2 text-xs">
+                          <label for="addon-ref-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah referensi:</label>
+                          <input id="addon-ref-qty" type="number" min="1" value="${a.mendeleyRefs}" oninput="app.setAddonNumber('mendeleyRefs', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                        </div>
+                        <span id="subtotal-mendeleyRefs" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp(Math.ceil((parseInt(a.mendeleyRefs, 10) || 1) / 10) * (Number(r.addonMendeleyPer10) || 0))}</span>
+                      </div>
+                    ` : ''}
+                  </div>
+                ` : ''}
+
+                <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.excel)} flex items-start justify-between gap-3 cursor-pointer">
+                  <div class="flex items-start gap-3">
+                    <input type="checkbox" ${a.excel ? 'checked' : ''} onchange="app.toggleAddon('excel')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-900 dark:text-white">Tabel &amp; Grafik Excel</div>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Olah tampilan tabel rapi dan chart siap tempel ke dokumen/slide.</p>
+                    </div>
+                  </div>
+                  <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonExcelFlat)}</span>
+                </label>
+
+                <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.bagan)} space-y-3">
+                  <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <div class="flex items-start gap-3">
+                      <input type="checkbox" ${a.bagan ? 'checked' : ''} onchange="app.toggleAddon('bagan')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                      <div>
+                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Bagan / Flowchart</div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Pembuatan diagram alur, struktur organisasi, atau kerangka pikir.</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonBaganPerItem)}/item</span>
+                  </label>
+                  ${a.bagan ? `
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="flex items-center gap-2 text-xs">
+                        <label for="addon-bg-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah bagan:</label>
+                        <input id="addon-bg-qty" type="number" min="1" value="${a.baganQty}" oninput="app.setAddonNumber('baganQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                      </div>
+                      <span id="subtotal-baganQty" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.baganQty, 10) || 1) * (Number(r.addonBaganPerItem) || 0))}</span>
+                    </div>
+                  ` : ''}
+                </div>
+
+                ${!isPpt ? `
+                  <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.equation)} flex items-start justify-between gap-3 cursor-pointer">
+                    <div class="flex items-start gap-3">
+                      <input type="checkbox" ${a.equation ? 'checked' : ''} onchange="app.toggleAddon('equation')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                      <div>
+                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Equation / Rumus Matematika</div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Penulisan rumus memakai Word Equation rapi &amp; sejajar.</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonEquationFlat)}</span>
+                  </label>
+                ` : ''}
+
+                ${calc.serviceKey === 'tb' ? `
+                  <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.bundelLogbook)} flex items-start justify-between gap-3 cursor-pointer">
+                    <div class="flex items-start gap-3">
+                      <input type="checkbox" ${a.bundelLogbook ? 'checked' : ''} onchange="app.toggleAddon('bundelLogbook')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                      <div>
+                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Bundel Logbook TB</div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Penggabungan &amp; perapian lampiran logbook satu paket dengan laporan TB.</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonBundelLogbook)}</span>
+                  </label>
+                ` : ''}
+
+                <label class="p-4 rounded-2xl border-2 transition ${a.express ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-300 dark:hover:border-amber-700'} flex items-start justify-between gap-3 cursor-pointer">
+                  <div class="flex items-start gap-3">
+                    <input type="checkbox" ${a.express ? 'checked' : ''} onchange="app.toggleAddon('express')" class="w-4 h-4 mt-0.5 accent-amber-600 shrink-0" />
+                    <div>
+                      <div class="text-sm font-extrabold text-slate-900 dark:text-white">Prioritas Express &lt; 24 Jam</div>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Masuk antrean prioritas paling depan (tambahan dari subtotal).</p>
+                    </div>
+                  </div>
+                  <span class="text-xs font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">+${r.expressPercent || 50}%</span>
+                </label>
+
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">Hitung Patungan Kelompok (Opsional)</div>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400">Tampilkan perkiraan biaya per anggota kelompok di ringkasan.</p>
+                  </div>
+                  <div class="flex items-center gap-2">
+                    <button type="button" onclick="app.setGroupSplit(-1)" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">−</button>
+                    <span class="text-xs font-extrabold w-16 text-center tabular-nums">${calc.groupSplit} orang</span>
+                    <button type="button" onclick="app.setGroupSplit(1)" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">+</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
+                <button type="button" onclick="app.goToStep('paper')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
+                  ← Kembali
+                </button>
+                <button type="button" onclick="app.goToStep('details')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                  Lanjut ke Data Pemesanan &amp; Dokumen →
+                </button>
+              </div>
+            </div>
+          `;
+        }
+
+        if (calc.step === 'details') {
+          const ff = calc.formatFile;
+          stepBody = `
+            <form onsubmit="app.submitOrder(event)" class="space-y-5 fade-in">
+              <div>
+                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Data Pemesanan &amp; Dokumen</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Lengkapi data pesanan di bawah. Setelah selesai, halaman <b>Pembayaran QRIS</b> dan tombol kirim detail ke WhatsApp akan langsung terbuka.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="f-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nama Pemesan / Kelompok *</label>
+                  <input id="f-name" type="text" required value="${esc(calc.clientName)}" oninput="app.updateDetailField('clientName', this.value)" placeholder="contoh: Budi / Kelompok 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="f-wa" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">No. WhatsApp Aktif *</label>
+                  <input id="f-wa" type="tel" required value="${esc(calc.clientWa)}" oninput="app.updateDetailField('clientWa', this.value)" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="f-title" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Judul Dokumen / Mata Kuliah *</label>
+                  <input id="f-title" type="text" required value="${esc(calc.title)}" oninput="app.updateDetailField('title', this.value)" placeholder="contoh: Laporan Praktikum / Tugas Besar..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="f-deadline" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Target Deadline *</label>
+                  <input id="f-deadline" type="datetime-local" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+
+                ${needsFormatUpload ? `
+                  <div class="sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5 fade-in">
+                    <div>
+                      <div class="text-sm font-extrabold text-indigo-900 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
+                      <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5 leading-relaxed">
+                        Karena aturan format ${calc.serviceKey === 'laprak' ? 'Laporan Praktikum' : 'Laporan Tugas Besar'} berbeda di tiap kampus/jurusan, unggah file panduan atau template resminya di sini (PDF, DOC/DOCX, atau gambar JPG/PNG).
+                      </p>
+                    </div>
+
+                    <div>
+                      <label for="f-campus" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Asal Kampus / Jurusan (Opsional)</label>
+                      <input id="f-campus" type="text" value="${esc(calc.campusInfo)}" oninput="app.updateDetailField('campusInfo', this.value)" placeholder="contoh: Institut Teknologi Garut — Teknik Industri" class="w-full px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
+
+                    ${ff ? `
+                      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border ${ff.tooLarge ? 'border-amber-400 dark:border-amber-600' : 'border-teal-300 dark:border-teal-700'} flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${esc(ff.name)}</div>
+                          <div class="text-[11px] ${ff.tooLarge ? 'text-amber-700 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400'}">
+                            ${formatBytes(ff.size)}${ff.tooLarge ? ' • File > 1,2 MB: sertakan juga lewat Link Google Drive di bawah atau chat WhatsApp agar file terkirim utuh.' : ' • Siap dilampirkan ke pesanan.'}
+                          </div>
+                        </div>
+                        <button type="button" onclick="app.removeFormatFile()" class="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-50 dark:hover:bg-rose-950/60 shrink-0">Hapus</button>
+                      </div>
+                    ` : `
+                      <label class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-xl border-2 border-dashed border-indigo-300 dark:border-indigo-700 bg-white/80 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition text-center">
+                        <svg class="w-7 h-7 text-indigo-500 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                          <polyline points="17 8 12 3 7 8"/>
+                          <line x1="12" y1="3" x2="12" y2="15"/>
+                        </svg>
+                        <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">Klik untuk pilih file format panduan</span>
+                        <span class="text-[11px] text-slate-500 dark:text-slate-400">PDF, DOC/DOCX, JPG, atau PNG (maks. simpan langsung 1,2 MB)</span>
+                        <input type="file" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png" onchange="app.handleFormatFile(this)" class="hidden" />
+                      </label>
+                    `}
+                  </div>
+                ` : ''}
+
+                <div class="sm:col-span-2">
+                  <label for="f-drive" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Link Google Drive / Catatan Draf (Opsional)</label>
+                  <textarea id="f-drive" rows="3" oninput="app.updateDetailField('driveLink', this.value)" placeholder="Tempel link Google Drive berisi draf dokumen${needsFormatUpload ? ' / file format ukuran besar' : ''}, atau tulis catatan khusus format..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">${esc(calc.driveLink)}</textarea>
+                  <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Pastikan akses link Google Drive diatur ke <b>Siapa saja yang memiliki link (Pelihat)</b>.</p>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" onclick="app.goToStep('addons')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
+                  ← Kembali
+                </button>
+                <button type="submit" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
+                  Buat Pesanan &amp; Lanjut Bayar QRIS →
+                </button>
+              </div>
+            </form>
+          `;
+        }
+
+        el.innerHTML = `
+          <div class="space-y-5 fade-in">
+            ${renderOrderStepTabs()}
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+              <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
+                ${stepBody}
+              </div>
+              <div id="order-sidebar-wrap" class="lg:col-span-1">
+                ${renderOrderSidebar(pricing)}
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // 3. TRACKING ORDER
+      function getVisibleOrders() {
+        const myIds = new Set(loadMyOrderIds());
+        const user = getCurrentUser();
+        const q = String(ui.trackingSearch || '').trim().toLowerCase();
+
+        if (q) {
+          return state.orders.filter(o => {
+            const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
+            return hay.includes(q);
+          });
+        }
+        return state.orders.filter(o =>
+          myIds.has(o.id) ||
+          (user && ((o.userId && o.userId === user.id) || (o.userEmail && user.email && o.userEmail === user.email)))
+        );
+      }
+
+      function renderTrackingListHtml() {
+        const orders = getVisibleOrders();
+        const q = String(ui.trackingSearch || '').trim();
+        if (!orders.length) {
+          return `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
+              <div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+                ${q ? `Tidak ditemukan pesanan untuk "${esc(q)}"` : 'Belum ada pesanan tersimpan di perangkat ini'}
+              </div>
+              <p class="text-xs text-slate-500 dark:text-slate-400">
+                ${q ? 'Coba cari menggunakan kode order (misal: ZR-2601), nama pemesan, atau nomor WhatsApp.' : 'Buat pesanan baru atau ketik kode order kamu di kolom pencarian di atas.'}
+              </p>
+              <button type="button" onclick="app.setTab('order')" class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+                Buat Pesanan Baru
+              </button>
+            </div>
+          `;
+        }
+
+        const adminWa = getAdminWa();
+        return `
+          <div class="space-y-4">
+            ${orders.map(o => {
+              const stageIdx = Math.max(0, STAGES.findIndex(s => s.key === o.stage));
+              const waUrl = `https://wa.me/${adminWa}?text=${encodeURIComponent(buildOrderDetailText(o))}`;
+              const driveHref = safeHref(o.driveLink);
+              const fileHref = o.formatFile && o.formatFile.dataUrl && o.formatFile.dataUrl.startsWith('data:') ? o.formatFile.dataUrl : '';
+              const nextPayStage = o.dpStatus !== 'verified' ? 'dp' : 'final';
+              const nextPayLabel = o.dpStatus !== 'verified' ? 'Bayar / Lihat QRIS DP 50%' : (o.finalStatus !== 'verified' ? 'Bayar Pelunasan 50%' : 'Lihat Detail Pembayaran');
+              return `
+                <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+                  <div class="flex flex-wrap items-start justify-between gap-3">
+                    <div class="space-y-1 min-w-0">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
+                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(o.stage)}">${esc(o.stage)}</span>
+                        ${payBadge(o.dpStatus, 'DP 50%')}
+                        ${payBadge(o.finalStatus, 'Pelunasan 50%')}
+                      </div>
+                      <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h3>
+                      <div class="text-xs text-slate-500 dark:text-slate-400">
+                        ${esc(o.clientName)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''}
+                      </div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs text-slate-500 dark:text-slate-400">Total Biaya</div>
+                      <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
+                      <div class="text-[11px] text-slate-500 dark:text-slate-400">Deadline: ${esc(formatDeadline(o.deadline))}</div>
+                    </div>
+                  </div>
+
+                  <div class="grid grid-cols-5 gap-1.5 pt-1">
+                    ${STAGES.map((st, i) => `
+                      <div class="space-y-1">
+                        <div class="h-1.5 rounded-full ${i <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+                        <div class="text-[10px] font-bold leading-tight ${i <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}">${esc(st.short)}</div>
+                      </div>
+                    `).join('')}
+                  </div>
+
+                  ${(o.logs && o.logs.length) ? `
+                    <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
+                      <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                        Catatan Progres • Revisi Minor: ${o.revisionsUsed || 0}/${o.maxRevisions || state.settings.maxRevisions || 4}
+                      </div>
+                      <div class="space-y-1 max-h-36 overflow-y-auto">
+                        ${o.logs.slice().reverse().map(l => `
+                          <div class="flex items-start gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold shrink-0">${esc(l.time)}</span>
+                            <span class="text-slate-700 dark:text-slate-300 pt-0.5">${esc(l.text)}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  ` : ''}
+
+                  ${(o.formatFile?.name || o.driveLink) ? `
+                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                      ${o.formatFile?.name ? `
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                          <span class="text-slate-600 dark:text-slate-300"><b>File Format:</b> ${esc(o.formatFile.name)} (${formatBytes(o.formatFile.size)})${o.formatFile.tooLarge ? ' — kirim juga via Drive/WA' : ''}</span>
+                          ${fileHref ? `<a href="${esc(fileHref)}" download="${esc(o.formatFile.name)}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Unduh</a>` : ''}
+                        </div>
+                      ` : ''}
+                      ${o.driveLink ? `
+                        <div class="break-all text-slate-600 dark:text-slate-300">
+                          <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
+                        </div>
+                      ` : ''}
+                    </div>
+                  ` : ''}
+
+                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                    <div class="flex flex-wrap items-center gap-2">
+                      <button type="button" onclick="app.openPayment('${esc(o.id)}', '${nextPayStage}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs font-bold transition">${nextPayLabel}</button>
+                      <button type="button" onclick="app.copyOrderDetail('${esc(o.id)}')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Salin Detail</button>
+                    </div>
+                    <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Chat WhatsApp Admin</a>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderTracking(el) {
+        el.innerHTML = `
+          <div class="space-y-5 fade-in max-w-4xl mx-auto">
+            <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+              <div>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Tracking Order</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Pantau progres pengerjaan, cek status verifikasi DP/pelunasan, atau buka ulang QRIS pembayaran.</p>
+              </div>
+              <button type="button" onclick="app.resetAndNewOrder()" class="self-start sm:self-auto px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition shrink-0">+ Order Baru</button>
+            </div>
+
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+              <label for="tracking-search" class="sr-only">Cari kode order, nama, atau nomor WA</label>
+              <input id="tracking-search" type="search" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Cari berdasarkan kode order (ZR-2601), nama pemesan, judul, atau No. WA..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+
+            <div id="tracking-list-wrap">${renderTrackingListHtml()}</div>
+          </div>
+        `;
+      }
+
+      // 4. PEMBAYARAN QRIS
+      function renderPayment(el) {
+        const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
+        if (!order) {
+          el.innerHTML = `
+            <div class="max-w-xl mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 fade-in">
+              <h1 class="text-lg font-extrabold text-slate-900 dark:text-white">Pesanan Tidak Ditemukan</h1>
+              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Silakan pilih pesanan dari halaman Tracking Order atau buat pesanan baru.</p>
+              <div class="flex flex-wrap justify-center gap-2">
+                <button type="button" onclick="app.setTab('tracking')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Tracking Order</button>
+                <button type="button" onclick="app.setTab('order')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Buat Pesanan</button>
+              </div>
+            </div>
+          `;
+          return;
+        }
+
+        const isFinal = ui.paymentStage === 'final';
+        const isBri = order.channel === 'bri';
+        const stageLabel = isFinal ? 'Pelunasan 50%' : 'DP 50%';
+        const stageAmount = isFinal ? order.finalAmount : order.dpAmount;
+        const stageStatus = isFinal ? order.finalStatus : order.dpStatus;
+
+        const merchantName = isBri ? (state.settings.briMerchant || 'BRI QRIS — ZeroRev') : (state.settings.danaMerchant || 'DANA Bisnis — ZeroRev');
+        const rawNmid = isBri ? state.settings.briNmid : state.settings.danaNmid;
+        const validNmid = isRealNmid(rawNmid) ? String(rawNmid).trim() : '';
+        const qrisSrc = safeImageSrc(isBri ? state.settings.briQrisImage : state.settings.danaQrisImage);
+
+        const waMsg = buildOrderDetailText(order) + `\n\nSaya ingin konfirmasi pembayaran *${stageLabel}* sebesar *${formatRp(stageAmount)}*.`;
+        const waUrl = `https://wa.me/${getAdminWa()}?text=${encodeURIComponent(waMsg)}`;
+        const driveHref = safeHref(order.driveLink);
+
+        el.innerHTML = `
+          <div class="space-y-5 fade-in">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <button type="button" onclick="app.setTab('tracking')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+                ← Kembali ke Tracking
+              </button>
+              <div class="flex flex-wrap items-center gap-2 text-xs">
+                <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">${esc(order.id)}</span>
+                <span class="px-2.5 py-1 rounded-lg border ${stageBadgeClass(order.stage)} font-bold">${esc(order.stage)}</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <h1 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Pilih Jalur &amp; Tahap Pembayaran</h1>
+                  <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <button type="button" onclick="app.setPaymentStage('dp')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${!isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">DP 50%</button>
+                    <button type="button" onclick="app.setPaymentStage('final')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">Pelunasan 50%</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <button type="button" onclick="app.setPaymentChannel('dana')" class="text-left p-4 rounded-2xl border-2 transition ${!isBri ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">DANA Bisnis</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Scan via semua e-wallet &amp; m-banking</div>
+                  </button>
+                  <button type="button" onclick="app.setPaymentChannel('bri')" class="text-left p-4 rounded-2xl border-2 transition ${isBri ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
+                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">BRI QRIS</div>
+                    <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Scan via BRImo, BCA, DANA, dll.</div>
+                  </button>
+                </div>
+
+                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                  <div class="space-y-1.5">
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">${stageLabel}</div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(stageAmount)}</div>
+                    <div>${payBadge(stageStatus, stageLabel)}</div>
+                  </div>
+                  <button type="button" onclick="app.copyAmount(${stageAmount})" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                    Salin Nominal
+                  </button>
+                </div>
+
+                <div class="p-4 sm:p-6 rounded-2xl bg-slate-900 dark:bg-slate-950 border border-slate-800 text-white space-y-4">
+                  <div class="text-center space-y-1">
+                    <div class="text-sm sm:text-base font-extrabold">${esc(merchantName)}</div>
+                    <p class="text-[11px] sm:text-xs text-slate-400">Arahkan kamera e-wallet / m-banking ke kode QR di bawah atau klik gambar untuk layar penuh.</p>
+                  </div>
+
+                  ${qrisSrc ? `
+                    <div class="w-full max-w-[460px] mx-auto bg-white p-3 sm:p-4 rounded-2xl shadow-lg">
+                      <img
+                        src="${esc(qrisSrc)}"
+                        alt="QRIS ${esc(merchantName)}"
+                        onclick="app.openQrisZoom()"
+                        class="w-full h-auto max-h-[580px] object-contain mx-auto block rounded-xl cursor-zoom-in"
+                      />
+                    </div>
+                    <div class="flex flex-wrap items-center justify-center gap-2">
+                      <button type="button" onclick="app.openQrisZoom()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                        Perbesar Layar Penuh
+                      </button>
+                      <a href="${esc(qrisSrc)}" download="QRIS-${isBri ? 'BRI' : 'DANA'}-${esc(order.id)}.png" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                        Simpan Gambar QRIS
+                      </a>
+                    </div>
+                  ` : `
+                    <div class="w-full max-w-[420px] mx-auto bg-slate-800/80 border-2 border-dashed border-slate-600 rounded-2xl p-8 text-center space-y-2">
+                      <div class="text-sm font-bold text-slate-200">Gambar QRIS ${isBri ? 'BRI' : 'DANA Bisnis'} Belum Diunggah</div>
+                      <p class="text-xs text-slate-400">Admin dapat mengunggah gambar QRIS melalui halaman <b>Admin → Pengaturan QRIS</b>, atau hubungi WhatsApp Admin untuk meminta QRIS langsung.</p>
+                    </div>
+                  `}
+
+                  <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs sm:text-sm">
+                    <span class="text-slate-400 font-semibold">NMID:</span>
+                    ${validNmid ? `
+                      <span class="font-mono font-extrabold text-white tracking-wide break-all">${esc(validNmid)}</span>
+                      <button type="button" onclick="app.copyNmid('${esc(validNmid)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-sky-300 transition">Salin</button>
+                    ` : `
+                      <span class="text-amber-300 font-semibold text-xs">Belum diatur (atur di Admin Panel → Pengaturan QRIS)</span>
+                    `}
+                  </div>
+                </div>
+
+                <div class="space-y-2.5">
+                  ${stageStatus === 'verified' ? `
+                    <div class="p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-center text-xs sm:text-sm font-extrabold text-teal-700 dark:text-teal-300">
+                      Pembayaran ${stageLabel} sudah diverifikasi lunas!
+                    </div>
+                  ` : `
+                    <button type="button" onclick="app.confirmTransfer()" class="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
+                      ${stageStatus === 'pending_verify' ? `Kirim Ulang Konfirmasi ${stageLabel}` : `Saya Sudah Transfer ${stageLabel} (Konfirmasi)`}
+                    </button>
+                  `}
+                  <a href="${waUrl}" target="_blank" rel="noopener" class="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs sm:text-sm font-bold transition">
+                    Kirim Bukti Transfer ke WhatsApp Admin
+                  </a>
+                </div>
+              </section>
+
+              <aside class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 lg:sticky lg:top-28">
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Detail Pesanan</h2>
+                <div class="space-y-2.5 text-xs">
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Layanan</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.serviceName)}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Jumlah</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.qty)} ${esc(order.unitLabel)}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">${order.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.pptRatio || order.paperSize || '-')}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Add-on</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.addonsSummary || 'Tidak ada')}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Deadline</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(formatDeadline(order.deadline))}</span></div>
+                  ${order.campusInfo ? `<div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Kampus/Jurusan</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.campusInfo)}</span></div>` : ''}
+                  ${order.formatFile?.name ? `<div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">File Format</span><span class="font-bold text-slate-900 dark:text-white text-right break-all">${esc(order.formatFile.name)}</span></div>` : ''}
+                  ${order.driveLink ? `<div class="pt-1 border-t border-slate-100 dark:border-slate-800 break-all"><span class="text-slate-500 dark:text-slate-400 block mb-0.5">Link GDrive / Catatan</span>${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(order.driveLink)}</a>` : `<span class="font-semibold text-slate-800 dark:text-slate-200">${esc(order.driveLink)}</span>`}</div>` : ''}
+                </div>
+
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-extrabold text-slate-900 dark:text-white">Total</span>
+                    <span class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(order.total)}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>DP 50%</span>
+                    <span class="font-bold tabular-nums">${formatRp(order.dpAmount)}</span>
+                  </div>
+                  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                    <span>Pelunasan 50%</span>
+                    <span class="font-bold tabular-nums">${formatRp(order.finalAmount)}</span>
+                  </div>
+                  ${order.groupSplit > 1 ? `
+                    <div class="p-2.5 mt-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
+                      <span class="text-teal-800 dark:text-teal-200 font-semibold">Patungan (${order.groupSplit} org)</span>
+                      <span class="font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">≈ ${formatRp(Math.ceil(order.total / order.groupSplit))}/org</span>
+                    </div>
+                  ` : ''}
+                </div>
+
+                <div class="flex flex-col gap-2 pt-2">
+                  <button type="button" onclick="app.copyOrderDetail('${esc(order.id)}')" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                    Salin Detail Pesanan
+                  </button>
+                  <button type="button" onclick="app.resetAndNewOrder()" class="w-full py-2 px-3 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition">
+                    + Pesan Dokumen Lain
+                  </button>
+                </div>
+              </aside>
+            </div>
+          </div>
+        `;
+      }
+
+      // MODAL ZOOM QRIS
+      function openQrisZoom() {
+        const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
+        if (!order) return;
+        const isBri = order.channel === 'bri';
+        const merchantName = isBri ? (state.settings.briMerchant || 'BRI QRIS — ZeroRev') : (state.settings.danaMerchant || 'DANA Bisnis — ZeroRev');
+        const rawNmid = isBri ? state.settings.briNmid : state.settings.danaNmid;
+        const validNmid = isRealNmid(rawNmid) ? String(rawNmid).trim() : '';
+        const qrisSrc = safeImageSrc(isBri ? state.settings.briQrisImage : state.settings.danaQrisImage);
+        if (!qrisSrc) return;
+
+        const modal = document.getElementById('qris-zoom-modal');
+        modal.innerHTML = `
+          <div class="relative w-full max-w-[92vw] sm:max-w-[660px] bg-slate-900 border border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4 fade-in" onclick="event.stopPropagation()">
+            <div class="flex items-center justify-between gap-3">
+              <div class="min-w-0">
+                <div class="text-sm sm:text-base font-extrabold text-white truncate">${esc(merchantName)}</div>
+                <div class="text-[11px] text-slate-400">Scan langsung dengan aplikasi e-wallet atau m-banking</div>
+              </div>
+              <button type="button" onclick="app.closeQrisZoom()" class="w-9 h-9 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold flex items-center justify-center shrink-0" aria-label="Tutup">✕</button>
+            </div>
+            <div class="bg-white rounded-2xl p-3 sm:p-4">
+              <img src="${esc(qrisSrc)}" alt="Zoom QRIS ${esc(merchantName)}" class="w-full h-auto max-h-[75vh] object-contain mx-auto block rounded-xl" />
+            </div>
+            ${validNmid ? `
+              <div class="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-white">
+                <span class="text-slate-400">NMID:</span>
+                <span class="font-mono font-extrabold tracking-wide">${esc(validNmid)}</span>
+                <button type="button" onclick="app.copyNmid('${esc(validNmid)}')" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-sky-300">Salin</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+        ui.qrisZoomOpen = true;
+      }
+
+      function closeQrisZoom() {
+        const modal = document.getElementById('qris-zoom-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+        modal.innerHTML = '';
+        ui.qrisZoomOpen = false;
+      }
+
+      // MODAL AKUN KLIEN (OPSIONAL)
+      function renderAuthModal() {
+        const modal = document.getElementById('auth-modal');
+        if (!ui.authModalMode) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+          modal.innerHTML = '';
+          return;
+        }
+        const isReg = ui.authModalMode === 'register';
+        modal.innerHTML = `
+          <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-xl space-y-4 fade-in" onclick="event.stopPropagation()">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">${isReg ? 'Daftar Akun Pelanggan' : 'Masuk Akun Pelanggan'}</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Opsional — mempermudah mengisi data &amp; riwayat pesanan.</p>
+              </div>
+              <button type="button" onclick="app.closeAuthModal()" class="w-8 h-8 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500 font-bold">✕</button>
+            </div>
+            <form onsubmit="app.handleAuthSubmit(event)" class="space-y-3">
+              ${isReg ? `
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Lengkap *</label>
+                  <input name="name" type="text" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">No. WhatsApp *</label>
+                  <input name="wa" type="tel" required placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              ` : ''}
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
+                <input name="email" type="email" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kata Sandi *</label>
+                <input name="password" type="password" minlength="4" required class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
+                ${isReg ? 'Daftar & Masuk' : 'Masuk'}
+              </button>
+            </form>
+            <div class="text-center text-xs text-slate-500 dark:text-slate-400">
+              ${isReg
+                ? `Sudah punya akun? <button type="button" onclick="app.switchAuthMode('login')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Masuk di sini</button>`
+                : `Belum punya akun? <button type="button" onclick="app.switchAuthMode('register')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Daftar gratis</button>`}
+            </div>
+          </div>
+        `;
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function closeAuthModal() {
+        ui.authModalMode = '';
+        renderAuthModal();
+      }
+
+      function render() {
+        renderHeader();
+        const el = document.getElementById('app-view');
+        if (ui.view === 'home') renderHome(el);
+        else if (ui.view === 'order') renderOrder(el);
+        else if (ui.view === 'tracking') renderTracking(el);
+        else if (ui.view === 'payment') renderPayment(el);
+        else renderHome(el);
+      }
+
+      window.app = {
+        setTab(tab) {
+          state = loadState();
+          ui.view = tab;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+        },
+        toggleTheme() {
+          ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
+          applyTheme(ui.theme);
+          renderHeader();
+        },
+        startOrderWithService(sk) {
+          const meta = SERVICE_META[sk];
+          if (!meta) return;
+          calc.serviceKey = sk;
+          calc.qty = meta.defaultQty;
+          calc.addons.pageNumberQty = meta.defaultPnPages || 12;
+          calc.paperSize = '';
+          calc.pptRatio = '';
+          calc.paperSelected = false;
+          if (sk === 'ppt') {
+            calc.addons.pageNumber = false;
+            calc.addons.mendeley = false;
+            calc.addons.equation = false;
+          }
+          if (sk !== 'tb') calc.addons.bundelLogbook = false;
+          if (sk !== 'laprak' && sk !== 'tb') calc.formatFile = null;
+          calc.step = 'service';
+          ui.view = 'order';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+          setTimeout(() => {
+            document.getElementById('qty-reveal-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }, 80);
+        },
+        selectService(sk) {
+          const meta = SERVICE_META[sk];
+          if (!meta) return;
+          const changed = calc.serviceKey !== sk;
+          calc.serviceKey = sk;
+          if (changed) {
+            calc.qty = meta.defaultQty;
+            calc.addons.pageNumberQty = meta.defaultPnPages || 12;
+            calc.paperSelected = false;
+            calc.paperSize = '';
+            calc.pptRatio = '';
+            if (sk === 'ppt') {
+              calc.addons.pageNumber = false;
+              calc.addons.mendeley = false;
+              calc.addons.equation = false;
+            }
+            if (sk !== 'tb') calc.addons.bundelLogbook = false;
+            if (sk !== 'laprak' && sk !== 'tb') calc.formatFile = null;
+          }
+          render();
+        },
+        stepQty(delta) {
+          calc.qty = Math.max(1, (parseInt(calc.qty, 10) || 1) + delta);
+          render();
+        },
+        setQty(val, rerender = false) {
+          const n = Math.max(1, parseInt(val, 10) || 1);
+          calc.qty = n;
+          if (rerender) render();
+          else updateSidebarOnly();
+        },
+        goToStep(step) {
+          if (step === 'paper' && !calc.serviceKey) return toast('Pilih layanan utama dulu.', 'warning');
+          if ((step === 'addons' || step === 'details') && (!calc.serviceKey || !calc.paperSelected)) {
+            return toast(calc.serviceKey === 'ppt' ? 'Pilih rasio slide dulu.' : 'Pilih ukuran kertas dulu.', 'warning');
+          }
+          calc.step = step;
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+        },
+        selectPaper(paper) {
+          calc.paperSize = paper;
+          calc.pptRatio = '';
+          calc.paperSelected = true;
+          render();
+        },
+        selectPptRatio(ratio) {
+          calc.pptRatio = ratio;
+          calc.paperSize = '';
+          calc.paperSelected = true;
+          render();
+        },
+        toggleAddon(key) {
+          calc.addons[key] = !calc.addons[key];
+          render();
+        },
+        setAddonNumber(key, val) {
+          const n = Math.max(1, parseInt(val, 10) || 1);
+          calc.addons[key] = n;
+          const r = state.rates;
+          const subEl = document.getElementById(`subtotal-${key}`);
+          if (subEl) {
+            if (key === 'pageNumberQty') subEl.textContent = `Subtotal: ${formatRp(n * getPageNumberRate())}`;
+            else if (key === 'mendeleyRefs') subEl.textContent = `Subtotal: ${formatRp(Math.ceil(n / 10) * (Number(r.addonMendeleyPer10) || 0))}`;
+            else if (key === 'baganQty') subEl.textContent = `Subtotal: ${formatRp(n * (Number(r.addonBaganPerItem) || 0))}`;
+          }
+          updateSidebarOnly();
+        },
+        setGroupSplit(delta) {
+          calc.groupSplit = Math.max(1, Math.min(20, (calc.groupSplit || 1) + delta));
+          render();
+        },
+        updateDetailField(field, val) {
+          calc[field] = val;
+        },
+        handleFormatFile(input) {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          if (file.size > MAX_FORMAT_FILE_BYTES) {
+            calc.formatFile = {
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+              size: file.size,
+              dataUrl: '',
+              tooLarge: true
+            };
+            toast('Ukuran file > 1,2 MB. Nama file dicatat, sertakan juga file lewat Link Drive atau WA.', 'warning');
+            render();
+            return;
+          }
+          const reader = new FileReader();
+          reader.onload = () => {
+            calc.formatFile = {
+              name: file.name,
+              type: file.type || 'application/octet-stream',
+              size: file.size,
+              dataUrl: typeof reader.result === 'string' ? reader.result : '',
+              tooLarge: false
+            };
+            toast(`File format "${file.name}" berhasil dilampirkan!`);
+            render();
+          };
+          reader.onerror = () => {
+            toast('Gagal membaca file. Coba pilih ulang atau kirim via Link Google Drive.', 'error');
+          };
+          reader.readAsDataURL(file);
+        },
+        removeFormatFile() {
+          calc.formatFile = null;
+          render();
+        },
+        submitOrder(e) {
+          e.preventDefault();
+          if (!calc.serviceKey || !calc.paperSelected) {
+            return toast('Lengkapi pilihan layanan & ukuran kertas terlebih dahulu.', 'warning');
+          }
+          if (!calc.clientName.trim() || !calc.clientWa.trim() || !calc.title.trim() || !calc.deadline) {
+            return toast('Mohon isi semua kolom wajib bertanda (*).', 'warning');
+          }
+
+          state = loadState();
+          const meta = SERVICE_META[calc.serviceKey];
+          const isPpt = calc.serviceKey === 'ppt';
+          const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb';
+          const pricing = computeCalcPricing();
+          const user = getCurrentUser();
+          const newId = generateOrderCode();
+
+          const order = {
+            id: newId,
+            createdAt: todayISO(),
+            createdLabel: nowShortLabel(),
+            userId: user?.id || '',
+            userEmail: user?.email || '',
+            clientEmail: user?.email || '',
+            clientName: calc.clientName.trim(),
+            clientWa: calc.clientWa.trim(),
+            campusInfo: needsFormatUpload ? calc.campusInfo.trim() : '',
+            title: calc.title.trim(),
+            serviceKey: calc.serviceKey,
+            serviceName: meta.name,
+            unitLabel: meta.unitLabel,
+            qty: Math.max(1, parseInt(calc.qty, 10) || 1),
+            paperSize: isPpt ? '' : calc.paperSize,
+            pptRatio: isPpt ? calc.pptRatio : '',
+            addonsSummary: pricing.addonLabels.join(', '),
+            pricingLines: pricing.lines,
+            deadline: calc.deadline,
+            formatFile: needsFormatUpload && calc.formatFile ? { ...calc.formatFile } : null,
+            driveLink: calc.driveLink.trim(),
+            groupSplit: calc.groupSplit || 1,
+            subtotal: pricing.subtotal,
+            expressFee: pricing.expressFee,
+            total: pricing.total,
+            dpAmount: pricing.dpAmount,
+            finalAmount: pricing.finalAmount,
+            mdrAmount: 0,
+            stage: STAGES[0].key,
+            channel: 'dana',
+            dpStatus: 'unpaid',
+            finalStatus: 'unpaid',
+            dpConfirmedAt: '',
+            finalConfirmedAt: '',
+            revisionsUsed: 0,
+            maxRevisions: Number(state.settings.maxRevisions) || 4,
+            logs: [{ time: nowShortLabel(), text: `Pesanan ${newId} dibuat lewat Portal Klien.` }]
+          };
+
+          state.orders.unshift(order);
+          if (!saveState()) {
+            if (order.formatFile && order.formatFile.dataUrl) {
+              order.formatFile.dataUrl = '';
+              order.formatFile.tooLarge = true;
+            }
+            if (!saveState()) {
+              state.orders.shift();
+              return toast('Gagal menyimpan pesanan: penyimpanan browser penuh.', 'error');
+            }
+            toast('Pesanan disimpan. Lampiran file terlalu besar untuk browser, mohon kirim juga lewat Drive/WA.', 'warning');
+          } else {
+            toast(`Pesanan ${order.id} berhasil dibuat! Silakan lakukan pembayaran DP 50%.`);
+          }
+
+          rememberMyOrderId(order.id);
+          calc = createFreshCalc();
+          ui.activePaymentOrderId = order.id;
+          ui.paymentStage = 'dp';
+          ui.view = 'payment';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+        },
+        setTrackingSearch(val) {
+          ui.trackingSearch = val;
+          const wrap = document.getElementById('tracking-list-wrap');
+          if (wrap) wrap.innerHTML = renderTrackingListHtml();
+        },
+        openPayment(orderId, stage = 'dp') {
+          state = loadState();
+          ui.activePaymentOrderId = orderId;
+          ui.paymentStage = stage === 'final' ? 'final' : 'dp';
+          ui.view = 'payment';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+        },
+        setPaymentStage(stage) {
+          ui.paymentStage = stage === 'final' ? 'final' : 'dp';
+          render();
+        },
+        setPaymentChannel(channel) {
+          const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
+          if (!order) return;
+          order.channel = channel === 'bri' ? 'bri' : 'dana';
+          saveState();
+          render();
+        },
+        confirmTransfer() {
+          const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
+          if (!order) return;
+          const isFinal = ui.paymentStage === 'final';
+          if (isFinal) {
+            order.finalStatus = 'pending_verify';
+            order.finalConfirmedAt = nowShortLabel();
+          } else {
+            order.dpStatus = 'pending_verify';
+            order.dpConfirmedAt = nowShortLabel();
+          }
+          order.logs = Array.isArray(order.logs) ? order.logs : [];
+          order.logs.push({ time: nowShortLabel(), text: `Klien mengirim konfirmasi ${isFinal ? 'Pelunasan 50%' : 'DP 50%'}.` });
+          saveState();
+          toast(`Konfirmasi ${isFinal ? 'Pelunasan 50%' : 'DP 50%'} tercatat! Jangan lupa kirim bukti transfer via WhatsApp.`);
+          render();
+        },
+        copyAmount(amount) {
+          copyText(String(Math.round(Number(amount) || 0)), `Nominal ${formatRp(amount)} berhasil disalin!`);
+        },
+        copyNmid(nmid) {
+          copyText(nmid, 'NMID berhasil disalin!');
+        },
+        copyOrderDetail(orderId) {
+          const order = state.orders.find(o => o.id === orderId);
+          if (!order) return;
+          copyText(buildOrderDetailText(order), 'Detail pesanan disalin! Siap ditempel ke WhatsApp.');
+        },
+        openQrisZoom,
+        closeQrisZoom,
+        resetAndNewOrder() {
+          calc = createFreshCalc();
+          ui.view = 'order';
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+          render();
+        },
+        openAuthModal(mode = 'login') {
+          ui.authModalMode = mode;
+          renderAuthModal();
+        },
+        closeAuthModal,
+        switchAuthMode(mode) {
+          ui.authModalMode = mode;
+          renderAuthModal();
+        },
+        async handleAuthSubmit(e) {
+          e.preventDefault();
+          const fd = new FormData(e.target);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const password = String(fd.get('password') || '');
+          const isReg = ui.authModalMode === 'register';
+
+          let passHash = '';
+          try {
+            passHash = await sha256(password);
+          } catch {
+            return toast('Browser tidak mendukung enkripsi sandi lokal (buka via HTTPS atau localhost).', 'error');
+          }
+
+          const users = loadUsers();
+          if (isReg) {
+            const name = String(fd.get('name') || '').trim();
+            const wa = String(fd.get('wa') || '').trim();
+            if (users.some(u => u.email === email)) {
+              return toast('Email sudah terdaftar. Silakan masuk.', 'warning');
+            }
+            const newUser = { id: 'USR-' + Date.now(), name, wa, email, passHash, createdAt: todayISO() };
+            users.push(newUser);
+            saveUsers(users);
+            setCurrentUser({ id: newUser.id, name, wa, email });
+            if (!calc.clientName) calc.clientName = name;
+            if (!calc.clientWa) calc.clientWa = wa;
+            toast(`Selamat datang, ${name}!`);
+          } else {
+            const found = users.find(u => u.email === email && u.passHash === passHash);
+            if (!found) {
+              return toast('Email atau kata sandi tidak cocok.', 'error');
+            }
+            setCurrentUser({ id: found.id, name: found.name, wa: found.wa, email: found.email });
+            if (!calc.clientName) calc.clientName = found.name;
+            if (!calc.clientWa) calc.clientWa = found.wa;
+            toast(`Berhasil masuk sebagai ${found.name}.`);
+          }
+          closeAuthModal();
+          render();
+        },
+        logoutClient() {
+          setCurrentUser(null);
+          toast('Berhasil keluar dari akun pelanggan.');
+          render();
+        }
+      };
+
+      render();
+    })();
+  </script>
+</body>
+</html>
