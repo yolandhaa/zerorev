@@ -114,6 +114,9 @@
     </div>
   </footer>
 
+  <!-- MODAL ZOOM QRIS FULL SCREEN -->
+  <div id="qris-zoom-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm p-4 items-center justify-center" onclick="if(event.target===this) app.closeQrisZoom()"></div>
+
   <!-- MODAL AKUN KLIEN (OPSIONAL) -->
   <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-sm p-4 overflow-y-auto items-center justify-center"></div>
 
@@ -131,6 +134,7 @@
       const CLIENT_SESSION_KEY = 'zerorev_client_session_v1';
       const DEFAULT_WA = '6285861898261';
       const OLD_PLACEHOLDER_WA = '6281234567890';
+      const MAX_FORMAT_FILE_BYTES = 1.2 * 1024 * 1024; // 1.2 MB agar aman di localStorage
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
@@ -144,26 +148,29 @@
         makalah: {
           key: 'makalah',
           name: 'Makalah & Resume',
-          shortDesc: 'Margin, font, spasi, daftar isi otomatis, & kerapian heading.',
-          unitLabel: 'Halaman',
-          defaultQty: 12,
-          quickQty: [8, 12, 15, 20, 30]
+          shortDesc: 'Rapikan format per bab: margin, font, spasi, heading, & daftar isi otomatis.',
+          unitLabel: 'Bab',
+          defaultQty: 3,
+          quickQty: [1, 2, 3, 4, 5],
+          defaultPnPages: 12
         },
         laprak: {
           key: 'laprak',
           name: 'Laporan Praktikum (Laprak)',
-          shortDesc: 'Format per modul praktikum, tabel hasil, grafik, & lampiran rapi.',
+          shortDesc: 'Format per modul praktikum, tabel hasil, grafik, & lampiran sesuai panduan kampus.',
           unitLabel: 'Modul',
           defaultQty: 1,
-          quickQty: [1, 2, 3, 4]
+          quickQty: [1, 2, 3, 4],
+          defaultPnPages: 15
         },
         tb: {
           key: 'tb',
           name: 'Laporan Tugas Besar (TB)',
-          shortDesc: 'Dokumen tebal lintas bab, penomoran Romawi/Angka, & daftar tabel/gambar.',
-          unitLabel: 'Halaman',
-          defaultQty: 30,
-          quickQty: [20, 30, 45, 60, 80]
+          shortDesc: 'Laporan Tugas Besar rapi lintas bab, penomoran Romawi/Angka, & daftar tabel/gambar.',
+          unitLabel: 'Bab',
+          defaultQty: 4,
+          quickQty: [2, 3, 4, 5, 6],
+          defaultPnPages: 30
         },
         logbook: {
           key: 'logbook',
@@ -171,7 +178,8 @@
           shortDesc: 'Penyusunan & perapian tabel catatan harian/mingguan atau pertemuan.',
           unitLabel: 'Lembar / Pertemuan',
           defaultQty: 10,
-          quickQty: [5, 8, 10, 14, 20]
+          quickQty: [5, 8, 10, 14, 20],
+          defaultPnPages: 10
         },
         ppt: {
           key: 'ppt',
@@ -179,7 +187,8 @@
           shortDesc: 'Slide visual rapi, konsisten, siap tampil di kelas atau seminar.',
           unitLabel: 'Slide',
           defaultQty: 12,
-          quickQty: [8, 12, 15, 20, 25]
+          quickQty: [8, 12, 15, 20, 25],
+          defaultPnPages: 0
         }
       };
 
@@ -189,6 +198,14 @@
         { key: '4:3 Standar', desc: 'Proyektor klasik atau format cetak handout slide.' }
       ];
 
+      function isRealNmid(val) {
+        const s = String(val || '').trim();
+        if (!s) return false;
+        const low = s.toLowerCase();
+        if (low.includes('isi nmid') || low === '-' || low === 'belum diisi') return false;
+        return true;
+      }
+
       function getDefaultState() {
         return {
           settings: {
@@ -197,20 +214,21 @@
             mdrPercent: 0.7,
             maxRevisions: 4,
             danaMerchant: 'DANA Bisnis — ZeroRev',
-            danaNmid: 'Isi NMID DANA Bisnis di Portal Admin',
+            danaNmid: '', // Bisa diisi langsung di sini (misal: 'ID1026...') atau lewat Admin Panel
             danaQrisImage: '',
             briMerchant: 'BRI QRIS — ZeroRev',
-            briNmid: 'Isi NMID BRI di Portal Admin',
+            briNmid: '', // Bisa diisi langsung di sini atau lewat Admin Panel
             briQrisImage: ''
           },
           rates: {
-            makalahBase: 0, makalahPerUnit: 1000,
-            laprakBase: 0, laprakPerUnit: 25000,
-            tbBase: 0, tbPerUnit: 1000,
+            ratesVersion: 3,
+            makalahBase: 0, makalahPerUnit: 5000,   // Rp 5.000 / Bab
+            laprakBase: 0, laprakPerUnit: 25000,   // Rp 25.000 / Modul
+            tbBase: 0, tbPerUnit: 10000,           // Rp 10.000 / Bab
             logbookMin: 15000, logbookPerUnit: 3000,
             pptBase: 0, pptPerUnit: 3000,
             paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
-            addonPageNumberPerPage: 1000,
+            addonPageNumberPerPage: 1000,          // Rp 1.000 / Halaman
             addonMendeleyPer10: 15000,
             addonExcelFlat: 20000,
             addonBaganPerItem: 12000,
@@ -235,27 +253,38 @@
                 mergedSettings.whatsapp = DEFAULT_WA;
                 migrated = true;
               }
+              if (!isRealNmid(mergedSettings.danaNmid) && def.settings.danaNmid) {
+                mergedSettings.danaNmid = def.settings.danaNmid;
+                migrated = true;
+              } else if (!isRealNmid(mergedSettings.danaNmid) && mergedSettings.danaNmid !== '') {
+                mergedSettings.danaNmid = '';
+                migrated = true;
+              }
+              if (!isRealNmid(mergedSettings.briNmid) && def.settings.briNmid) {
+                mergedSettings.briNmid = def.settings.briNmid;
+                migrated = true;
+              } else if (!isRealNmid(mergedSettings.briNmid) && mergedSettings.briNmid !== '') {
+                mergedSettings.briNmid = '';
+                migrated = true;
+              }
+
               const mergedRates = { ...def.rates, ...(parsed.rates || {}) };
-              if (
-                (Number(mergedRates.makalahBase) === 10000 && Number(mergedRates.makalahPerUnit) === 1500) ||
-                (Number(mergedRates.makalahBase) === 0 && Number(mergedRates.makalahPerUnit) === 5000)
-              ) {
+              if (!parsed.rates || Number(parsed.rates.ratesVersion) < 3) {
                 mergedRates.makalahBase = 0;
-                mergedRates.makalahPerUnit = 1000;
-                migrated = true;
-              }
-              if (
-                (Number(mergedRates.tbBase) === 50000 && Number(mergedRates.tbPerUnit) === 1500) ||
-                (Number(mergedRates.tbBase) === 0 && Number(mergedRates.tbPerUnit) === 5000)
-              ) {
+                mergedRates.makalahPerUnit = 5000;
                 mergedRates.tbBase = 0;
-                mergedRates.tbPerUnit = 1000;
+                mergedRates.tbPerUnit = 10000;
+                mergedRates.addonPageNumberPerPage = Number(mergedRates.addonPageNumberPerPage) > 0
+                  ? Number(mergedRates.addonPageNumberPerPage)
+                  : 1000;
+                mergedRates.ratesVersion = 3;
                 migrated = true;
               }
-              if (!parsed.rates || parsed.rates.addonPageNumberPerPage === undefined) {
+              if (mergedRates.addonPageNumberPerPage === undefined) {
                 mergedRates.addonPageNumberPerPage = 1000;
                 migrated = true;
               }
+
               const nextState = {
                 settings: mergedSettings,
                 rates: mergedRates,
@@ -278,7 +307,6 @@
           localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
           return true;
         } catch {
-          toast('Penyimpanan browser penuh. Coba hapus cache atau hubungi admin.', 'error');
           return false;
         }
       }
@@ -351,6 +379,12 @@
       }
 
       const formatRp = (num) => 'Rp ' + Math.round(Number(num) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const formatBytes = (bytes) => {
+        const b = Number(bytes) || 0;
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      };
       const esc = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
       const todayISO = () => {
         const d = new Date();
@@ -418,7 +452,7 @@
         el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
         el.textContent = message;
         root.appendChild(el);
-        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3200);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3400);
       }
 
       function copyText(text, successMsg = 'Berhasil disalin!') {
@@ -462,7 +496,7 @@
         return {
           step: 'service', // 'service' | 'paper' | 'addons' | 'details'
           serviceKey: '',
-          qty: 12,
+          qty: 3,
           paperSize: '',
           paperSelected: false,
           pptRatio: '',
@@ -484,6 +518,8 @@
           clientWa: user?.wa || '',
           title: '',
           deadline: getDefaultDeadline(),
+          campusInfo: '',
+          formatFile: null, // { name, type, size, dataUrl, tooLarge }
           driveLink: ''
         };
       }
@@ -494,9 +530,9 @@
 
       function getServiceUnitHint(sk) {
         const r = state.rates;
-        if (sk === 'makalah') return `${formatRp(r.makalahPerUnit)} / halaman${Number(r.makalahBase) > 0 ? ` + dasar ${formatRp(r.makalahBase)}` : ''}`;
+        if (sk === 'makalah') return `${formatRp(r.makalahPerUnit)} / bab${Number(r.makalahBase) > 0 ? ` + dasar ${formatRp(r.makalahBase)}` : ''}`;
         if (sk === 'laprak') return `${formatRp(r.laprakPerUnit)} / modul${Number(r.laprakBase) > 0 ? ` + dasar ${formatRp(r.laprakBase)}` : ''}`;
-        if (sk === 'tb') return `${formatRp(r.tbPerUnit)} / halaman${Number(r.tbBase) > 0 ? ` + dasar ${formatRp(r.tbBase)}` : ''}`;
+        if (sk === 'tb') return `${formatRp(r.tbPerUnit)} / bab${Number(r.tbBase) > 0 ? ` + dasar ${formatRp(r.tbBase)}` : ''}`;
         if (sk === 'logbook') return `${formatRp(r.logbookPerUnit)} / lembar (min. ${formatRp(r.logbookMin)})`;
         if (sk === 'ppt') return `${formatRp(r.pptPerUnit)} / slide${Number(r.pptBase) > 0 ? ` + dasar ${formatRp(r.pptBase)}` : ''}`;
         return '';
@@ -524,13 +560,13 @@
         const meta = SERVICE_META[sk];
         if (sk === 'makalah') {
           base = (Number(r.makalahBase) || 0) + qty * (Number(r.makalahPerUnit) || 0);
-          lines.push({ label: `${meta.name} (${qty} hal × ${formatRp(r.makalahPerUnit)})`, amount: base });
+          lines.push({ label: `${meta.name} (${qty} bab × ${formatRp(r.makalahPerUnit)})`, amount: base });
         } else if (sk === 'laprak') {
           base = (Number(r.laprakBase) || 0) + qty * (Number(r.laprakPerUnit) || 0);
           lines.push({ label: `${meta.name} (${qty} modul × ${formatRp(r.laprakPerUnit)})`, amount: base });
         } else if (sk === 'tb') {
           base = (Number(r.tbBase) || 0) + qty * (Number(r.tbPerUnit) || 0);
-          lines.push({ label: `${meta.name} (${qty} hal × ${formatRp(r.tbPerUnit)})`, amount: base });
+          lines.push({ label: `${meta.name} (${qty} bab × ${formatRp(r.tbPerUnit)})`, amount: base });
         } else if (sk === 'logbook') {
           base = Math.max(Number(r.logbookMin) || 0, qty * (Number(r.logbookPerUnit) || 0));
           lines.push({ label: `${meta.name} (${qty} lembar)`, amount: base });
@@ -621,11 +657,13 @@
           `• Kode Order: *${order.id}*`,
           `• Nama / Kelompok: ${order.clientName}`,
           `• No. WA Pemesan: ${order.clientWa}`,
+          order.campusInfo ? `• Kampus / Jurusan: ${order.campusInfo}` : null,
           `• Judul / Mata Kuliah: ${order.title}`,
           `• Layanan: ${order.serviceName} (${order.qty} ${order.unitLabel})`,
           order.pptRatio ? `• Rasio Slide: ${order.pptRatio}` : `• Ukuran Kertas: ${order.paperSize}`,
           `• Add-on: ${order.addonsSummary || 'Tidak ada'}`,
           `• Deadline: ${formatDeadline(order.deadline)}`,
+          order.formatFile && order.formatFile.name ? `• File Format Panduan: ${order.formatFile.name} (${formatBytes(order.formatFile.size)})${order.formatFile.tooLarge ? ' — mohon lampirkan juga file di chat/Drive' : ''}` : null,
           order.driveLink ? `• Link / Catatan Draf: ${order.driveLink}` : null,
           '',
           `• Total Biaya: *${formatRp(order.total)}*`,
@@ -643,9 +681,10 @@
       let calc = createFreshCalc();
       let ui = {
         theme: getTheme(),
-        view: 'home', // 'home' | 'order' | 'tracking' | 'payment' (hidden from navbar)
+        view: 'home', // 'home' | 'order' | 'tracking' | 'payment'
         activePaymentOrderId: '',
         paymentStage: 'dp', // 'dp' | 'final'
+        qrisZoomOpen: false,
         trackingSearch: '',
         authModalMode: '' // '' | 'login' | 'register'
       };
@@ -684,7 +723,6 @@
           `;
         }
 
-        // Navbar hanya 3 tab — TIDAK ada Pembayaran QRIS
         const navTabs = [
           { key: 'home', label: 'Beranda & Syarat' },
           { key: 'order', label: 'Kalkulator & Form Order' },
@@ -700,16 +738,16 @@
         }).join('');
       }
 
-      // 1. BERANDA & SYARAT (TANPA VIEW PEMBAYARAN QRIS)
+      // 1. BERANDA & SYARAT
       function renderHome(el) {
         const r = state.rates;
         const pnRate = getPageNumberRate();
         const serviceCards = [
-          { key: 'makalah', price: `${formatRp(r.makalahPerUnit)}`, unit: '/ halaman', accent: 'indigo' },
-          { key: 'laprak', price: `${formatRp(r.laprakPerUnit)}`, unit: '/ modul', accent: 'teal' },
-          { key: 'tb', price: `${formatRp(r.tbPerUnit)}`, unit: '/ halaman', accent: 'violet' },
-          { key: 'logbook', price: `${formatRp(r.logbookPerUnit)}`, unit: `/ lembar (min. ${formatRp(r.logbookMin)})`, accent: 'sky' },
-          { key: 'ppt', price: `${formatRp(r.pptPerUnit)}`, unit: '/ slide', accent: 'amber' }
+          { key: 'makalah', price: `${formatRp(r.makalahPerUnit)}`, unit: '/ bab' },
+          { key: 'laprak', price: `${formatRp(r.laprakPerUnit)}`, unit: '/ modul' },
+          { key: 'tb', price: `${formatRp(r.tbPerUnit)}`, unit: '/ bab' },
+          { key: 'logbook', price: `${formatRp(r.logbookPerUnit)}`, unit: `/ lembar (min. ${formatRp(r.logbookMin)})` },
+          { key: 'ppt', price: `${formatRp(r.pptPerUnit)}`, unit: '/ slide' }
         ];
 
         const addonsList = [
@@ -728,13 +766,13 @@
             <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-slate-900 text-white p-6 sm:p-10 shadow-sm">
               <div class="max-w-2xl space-y-4">
                 <span class="inline-flex items-center px-3 py-1 rounded-full bg-white/15 backdrop-blur border border-white/20 text-[11px] font-bold tracking-wide">
-                  Format Rapi • Estimasi Transparan • Revisi Terjaga
+                  Format Sesuai Panduan Kampus • Estimasi Transparan • Revisi Terjaga
                 </span>
                 <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
                   Rapikan Makalah, Laprak, TB &amp; PPT Tanpa Ribet Format
                 </h1>
                 <p class="text-sm sm:text-base text-indigo-100 leading-relaxed">
-                  Hitung biaya otomatis per langkah, langsung kirim detail ke WhatsApp admin, lalu bayar DP 50% lewat halaman pembayaran QRIS khusus setelah pesanan selesai dibuat.
+                  Hitung biaya otomatis per langkah, lampirkan panduan format kampus/jurusanmu (khusus Laprak &amp; TB), lalu bayar DP 50% lewat halaman pembayaran QRIS setelah pesanan dibuat.
                 </p>
                 <div class="flex flex-wrap items-center gap-3 pt-1">
                   <button type="button" onclick="app.setTab('order')" class="px-5 py-3 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 text-xs sm:text-sm font-extrabold shadow-sm transition">
@@ -759,7 +797,10 @@
                   return `
                     <button type="button" onclick="app.startOrderWithService('${sc.key}')" class="text-left group bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 p-5 shadow-sm transition flex flex-col justify-between gap-4">
                       <div class="space-y-2">
-                        <h3 class="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${esc(m.name)}</h3>
+                        <div class="flex items-start justify-between gap-2">
+                          <h3 class="text-base font-extrabold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition">${esc(m.name)}</h3>
+                          ${(sc.key === 'laprak' || sc.key === 'tb') ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold shrink-0">+ Upload Format</span>` : ''}
+                        </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(m.shortDesc)}</p>
                       </div>
                       <div class="flex items-end justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
@@ -950,10 +991,11 @@
         const r = state.rates;
         const pnRate = getPageNumberRate();
         const isPpt = calc.serviceKey === 'ppt';
+        const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb';
         const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
         let stepBody = '';
 
-        // LANGKAH: PILIH LAYANAN UTAMA (tanpa angka)
+        // PILIH LAYANAN UTAMA
         if (calc.step === 'service') {
           stepBody = `
             <div class="space-y-5 fade-in">
@@ -987,7 +1029,7 @@
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <label for="calc-qty" class="block text-sm font-extrabold text-slate-900 dark:text-white">Jumlah ${esc(meta.unitLabel)}</label>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Sesuaikan perkiraan jumlah ${esc(meta.unitLabel.toLowerCase())} dokumenmu.</p>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Sesuaikan jumlah ${esc(meta.unitLabel.toLowerCase())} dokumenmu.</p>
                     </div>
                     <div class="flex items-center gap-2">
                       <button type="button" onclick="app.stepQty(-1)" class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">−</button>
@@ -1011,7 +1053,7 @@
           `;
         }
 
-        // LANGKAH: UKURAN KERTAS / RASIO SLIDE
+        // UKURAN KERTAS / RASIO SLIDE
         if (calc.step === 'paper') {
           stepBody = `
             <div class="space-y-5 fade-in">
@@ -1081,7 +1123,7 @@
           `;
         }
 
-        // LANGKAH: ADD-ON & KEBUTUHAN KHUSUS
+        // ADD-ON & KEBUTUHAN KHUSUS
         if (calc.step === 'addons') {
           const a = calc.addons;
           const cardCls = (on) => on
@@ -1104,7 +1146,7 @@
                         <input type="checkbox" ${a.pageNumber ? 'checked' : ''} onchange="app.toggleAddon('pageNumber')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                         <div>
                           <div class="text-sm font-extrabold text-slate-900 dark:text-white">Page Number</div>
-                          <p class="text-xs text-slate-500 dark:text-slate-400">Penomoran halaman terpisah (Romawi i, ii &amp; Angka 1, 2, 3 tanpa nomor di cover).</p>
+                          <p class="text-xs text-slate-500 dark:text-slate-400">Penomoran halaman terpisah (Romawi i, ii &amp; Angka 1, 2, 3 tanpa nomor di cover) — dihitung per halaman.</p>
                         </div>
                       </div>
                       <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0">${formatRp(pnRate)}/hal</span>
@@ -1246,8 +1288,9 @@
           `;
         }
 
-        // LANGKAH: DATA PEMESANAN & DOKUMEN
+        // DATA PEMESANAN & DOKUMEN
         if (calc.step === 'details') {
+          const ff = calc.formatFile;
           stepBody = `
             <form onsubmit="app.submitOrder(event)" class="space-y-5 fade-in">
               <div>
@@ -1258,7 +1301,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="f-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nama Pemesan / Kelompok *</label>
-                  <input id="f-name" type="text" required value="${esc(calc.clientName)}" oninput="app.updateDetailField('clientName', this.value)" placeholder="contoh: Yolandha / Kelompok 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-name" type="text" required value="${esc(calc.clientName)}" oninput="app.updateDetailField('clientName', this.value)" placeholder="contoh: Budi / Kelompok 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
                 <div>
                   <label for="f-wa" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">No. WhatsApp Aktif *</label>
@@ -1266,678 +1309,38 @@
                 </div>
                 <div class="sm:col-span-2">
                   <label for="f-title" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Judul Dokumen / Mata Kuliah *</label>
-                  <input id="f-title" type="text" required value="${esc(calc.title)}" oninput="app.updateDetailField('title', this.value)" placeholder="contoh: Laporan Praktikum Statistika Modul VIII" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-title" type="text" required value="${esc(calc.title)}" oninput="app.updateDetailField('title', this.value)" placeholder="contoh: Laporan Praktikum / Tugas Besar..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
                 <div class="sm:col-span-2">
                   <label for="f-deadline" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Target Deadline *</label>
                   <input id="f-deadline" type="datetime-local" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
-                <div class="sm:col-span-2">
-                  <label for="f-drive" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Link Google Drive / Catatan Draf (Opsional)</label>
-                  <textarea id="f-drive" rows="3" oninput="app.updateDetailField('driveLink', this.value)" placeholder="Tempel link folder Drive draf tugas, atau tulis catatan format khusus (misal: margin 4-3-3-3, font Times New Roman 12, spasi 1,5)." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-y">${esc(calc.driveLink)}</textarea>
-                </div>
-              </div>
 
-              <div class="p-4 rounded-2xl bg-teal-50/70 dark:bg-teal-950/35 border border-teal-200 dark:border-teal-800 text-xs text-teal-900 dark:text-teal-200 leading-relaxed">
-                Langkah berikutnya setelah klik konfirmasi: muncul halaman <b>Pembayaran QRIS</b> terpisah berisi kode pesanan, nominal <b>DP 50% (${formatRp(pricing.dpAmount)})</b>, tombol <b>Salin Detail</b>, dan tombol <b>Kirim Detail via WhatsApp</b> ke <b>${formatWaDisplay(getAdminWa())}</b>.
-              </div>
-
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button type="button" onclick="app.goToStep('addons')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
-                  ← Kembali
-                </button>
-                <button type="submit" class="px-5 py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
-                  Selesaikan &amp; Lanjut ke Pembayaran QRIS →
-                </button>
-              </div>
-            </form>
-          `;
-        }
-
-        el.innerHTML = `
-          <div class="space-y-5 fade-in">
-            ${renderOrderStepTabs()}
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
-                ${stepBody}
-              </div>
-              ${renderOrderSidebar(pricing)}
-            </div>
-          </div>
-        `;
-      }
-
-      // 3. VIEW PEMBAYARAN QRIS (TERPISAH, TIDAK ADA DI BERANDA / NAVBAR)
-      function renderPaymentView(el) {
-        const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
-        if (!order) {
-          el.innerHTML = `
-            <div class="max-w-lg mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 shadow-sm fade-in">
-              <h1 class="text-lg font-extrabold text-slate-900 dark:text-white">Belum Ada Pesanan Aktif untuk Dibayar</h1>
-              <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Selesaikan form di Kalkulator &amp; Form Order terlebih dahulu, atau pilih pesanan belum lunas dari Tracking Order.</p>
-              <div class="flex flex-wrap justify-center gap-2.5">
-                <button type="button" onclick="app.setTab('order')" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Buat Pesanan Baru</button>
-                <button type="button" onclick="app.setTab('tracking')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200">Tracking Order</button>
-              </div>
-            </div>
-          `;
-          return;
-        }
-
-        const dpPaid = order.dpStatus === 'verified';
-        const finalPaid = order.finalStatus === 'verified';
-        const allPaid = dpPaid && finalPaid;
-        const activeStage = ui.paymentStage === 'final' ? 'final' : 'dp';
-        const amountDue = activeStage === 'final' ? Number(order.finalAmount) : Number(order.dpAmount);
-        const stageStatus = activeStage === 'final' ? order.finalStatus : order.dpStatus;
-        const stageLabel = activeStage === 'final' ? 'Pelunasan 50%' : 'DP 50%';
-        const isBri = order.channel === 'bri';
-        const qrisImg = isBri ? state.settings.briQrisImage : state.settings.danaQrisImage;
-        const merchant = isBri ? state.settings.briMerchant : state.settings.danaMerchant;
-        const nmid = isBri ? state.settings.briNmid : state.settings.danaNmid;
-        const adminWaDisplay = formatWaDisplay(getAdminWa());
-
-        el.innerHTML = `
-          <div class="max-w-4xl mx-auto space-y-5 fade-in">
-            <!-- BANNER KONFIRMASI -->
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1.5">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-indigo-600 text-white text-xs font-extrabold">${esc(order.id)}</span>
-                  <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(order.stage)}">${esc(order.stage)}</span>
-                </div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Pembayaran QRIS</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Pesanan <b>${esc(order.title)}</b> atas nama <b>${esc(order.clientName)}</b> siap dikonfirmasi.</p>
-              </div>
-              <button type="button" onclick="app.trackSpecificOrder('${esc(order.id)}')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shrink-0 transition">
-                Lihat di Tracking Order →
-              </button>
-            </div>
-
-            ${allPaid ? `
-              <div class="p-5 rounded-2xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-center space-y-1">
-                <div class="text-base font-extrabold text-teal-800 dark:text-teal-200">Pembayaran Lunas Penuh</div>
-                <p class="text-xs text-teal-700 dark:text-teal-300">DP 50% dan pelunasan 50% telah terverifikasi. Pantau progres atau pengiriman file di Tracking Order.</p>
-              </div>
-            ` : ''}
-
-            <div class="grid grid-cols-1 lg:grid-cols-5 gap-5 items-start">
-              <!-- PANEL QRIS -->
-              <div class="lg:col-span-3 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
-                <div class="flex flex-wrap items-center justify-between gap-2">
-                  <div class="text-sm font-extrabold text-slate-900 dark:text-white">Pilih Jalur &amp; Tahap Pembayaran</div>
-                  <div class="inline-flex rounded-xl bg-slate-100 dark:bg-slate-800 p-1">
-                    <button type="button" onclick="app.setPaymentStage('dp')" class="px-3 py-1 rounded-lg text-[11px] font-bold transition ${activeStage === 'dp' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">DP 50%</button>
-                    <button type="button" onclick="app.setPaymentStage('final')" class="px-3 py-1 rounded-lg text-[11px] font-bold transition ${activeStage === 'final' ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm' : 'text-slate-500 dark:text-slate-400'}">Pelunasan 50%</button>
-                  </div>
-                </div>
-
-                <!-- PILIH DANA / BRI -->
-                <div class="grid grid-cols-2 gap-3">
-                  <button type="button" onclick="app.setPaymentChannel('dana')" class="p-3 rounded-xl border-2 text-left transition ${!isBri ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/40' : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300'}">
-                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">DANA Bisnis</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Scan via semua e-wallet &amp; m-banking</div>
-                  </button>
-                  <button type="button" onclick="app.setPaymentChannel('bri')" class="p-3 rounded-xl border-2 text-left transition ${isBri ? 'border-blue-600 bg-blue-50/70 dark:bg-blue-950/40' : 'border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/40 hover:border-slate-300'}">
-                    <div class="text-xs font-extrabold text-slate-900 dark:text-white">BRI QRIS</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Scan via BRImo, BCA, DANA, dll.</div>
-                  </button>
-                </div>
-
-                <!-- NOMINAL -->
-                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div>
-                    <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">${stageLabel}</div>
-                    <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums mt-0.5">${formatRp(amountDue)}</div>
-                    <div class="mt-1">${payBadge(stageStatus, stageLabel)}</div>
-                  </div>
-                  <button type="button" onclick="app.copyPaymentAmount()" class="px-3.5 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 shrink-0 transition">
-                    Salin Nominal
-                  </button>
-                </div>
-
-                <!-- KOTAK GAMBAR QRIS -->
-                <div class="flex flex-col items-center p-5 rounded-2xl bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3 text-center">
-                  <div class="text-xs font-extrabold text-slate-800 dark:text-slate-100">${esc(merchant || (isBri ? 'BRI QRIS — ZeroRev' : 'DANA Bisnis — ZeroRev'))}</div>
-                  <div class="w-56 h-56 bg-white rounded-2xl border border-slate-200 p-3 flex items-center justify-center overflow-hidden shadow-sm">
-                    ${qrisImg
-                      ? `<img src="${qrisImg}" alt="QRIS ${isBri ? 'BRI' : 'DANA Bisnis'}" class="w-full h-full object-contain" />`
-                      : `<div class="space-y-2 px-3">
-                           <svg class="w-10 h-10 text-slate-300 mx-auto" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3z"/><path d="M20 14h1v7h-7v-1"/></svg>
-                           <p class="text-[11px] font-semibold text-slate-500 leading-snug">Gambar QRIS belum diunggah di Admin Panel. Klik tombol <b>Kirim Detail via WhatsApp</b> untuk menerima QRIS langsung dari admin.</p>
-                         </div>`}
-                  </div>
-                  <div class="flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    <span>NMID: <b class="text-slate-700 dark:text-slate-200">${esc(nmid || '-')}</b></span>
-                    ${nmid && !nmid.toLowerCase().includes('isi nmid') ? `<button type="button" onclick="app.copyText('${esc(nmid)}', 'NMID disalin!')" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 font-bold text-indigo-600 dark:text-indigo-400">Salin</button>` : ''}
-                  </div>
-                </div>
-
-                ${stageStatus !== 'verified' ? `
-                  <button type="button" onclick="app.markPaymentSent()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
-                    ${stageStatus === 'pending_verify' ? 'Sudah Ditandai — Menunggu Verifikasi Admin' : `Saya Sudah Transfer ${stageLabel} (Konfirmasi)`}
-                  </button>
-                ` : ''}
-              </div>
-
-              <!-- RINGKASAN & TOMBOL WA / SALIN -->
-              <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-                <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Detail Pesanan &amp; Kirim ke WhatsApp</h2>
-                <div class="space-y-2 text-xs">
-                  <div class="flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400">Layanan</span><b class="text-slate-900 dark:text-white text-right">${esc(order.serviceName)}</b></div>
-                  <div class="flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400">Jumlah</span><b class="text-slate-900 dark:text-white text-right">${order.qty} ${esc(order.unitLabel)}</b></div>
-                  <div class="flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400">${order.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><b class="text-slate-900 dark:text-white text-right">${esc(order.pptRatio || order.paperSize)}</b></div>
-                  <div class="flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400">Add-on</span><b class="text-slate-900 dark:text-white text-right">${esc(order.addonsSummary || 'Tidak ada')}</b></div>
-                  <div class="flex justify-between gap-2"><span class="text-slate-500 dark:text-slate-400">Deadline</span><b class="text-slate-900 dark:text-white text-right">${formatDeadline(order.deadline)}</b></div>
-                  <div class="flex justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800"><span class="text-slate-600 dark:text-slate-300 font-bold">Total Biaya</span><b class="text-indigo-600 dark:text-indigo-400 text-sm tabular-nums">${formatRp(order.total)}</b></div>
-                </div>
-
-                <div class="space-y-2.5 pt-2">
-                  <button type="button" onclick="app.sendOrderWA('${esc(order.id)}')" class="w-full py-3 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition">
-                    Kirim Detail via WhatsApp
-                  </button>
-                  <button type="button" onclick="app.copyOrderDetail('${esc(order.id)}')" class="w-full py-2.5 px-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
-                    Salin Detail Pesanan
-                  </button>
-                  <p class="text-[11px] text-center text-slate-500 dark:text-slate-400">WhatsApp Admin: <b>${adminWaDisplay}</b></p>
-                </div>
-
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
-                  <button type="button" onclick="app.setTab('order')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">+ Pesan Dokumen Lain</button>
-                  <button type="button" onclick="app.setTab('home')" class="font-semibold text-slate-500 dark:text-slate-400 hover:underline">Beranda</button>
-                </div>
-              </div>
-            </div>
-          </div>
-        `;
-      }
-
-      // 4. TRACKING ORDER
-      function renderTracking(el) {
-        const user = getCurrentUser();
-        const myIds = loadMyOrderIds();
-        const q = ui.trackingSearch.trim().toLowerCase();
-        const qWa = normalizeWa(ui.trackingSearch);
-
-        const visibleOrders = state.orders.filter(o => {
-          if (q) {
-            const matchId = String(o.id).toLowerCase().includes(q);
-            const matchTitle = String(o.title || '').toLowerCase().includes(q);
-            const matchName = String(o.clientName || '').toLowerCase().includes(q);
-            const matchWa = qWa.length >= 4 && normalizeWa(o.clientWa).includes(qWa);
-            return matchId || matchTitle || matchName || matchWa;
-          }
-          if (user && o.clientEmail && o.clientEmail.toLowerCase() === user.email.toLowerCase()) return true;
-          if (myIds.includes(o.id)) return true;
-          return false;
-        });
-
-        el.innerHTML = `
-          <div class="space-y-5 fade-in">
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Tracking Order</h1>
-                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Masukkan kode pesanan (misal <b>ZR-2601</b>) atau nomor WhatsApp untuk melihat progres terbaru.</p>
-                </div>
-                <button type="button" onclick="app.setTab('order')" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shrink-0">+ Buat Pesanan Baru</button>
-              </div>
-              <input id="tracking-search-input" type="text" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Cari kode pesanan (ZR-2601), judul, atau nomor WA..." class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-            </div>
-
-            ${visibleOrders.length ? `
-              <div class="space-y-4">
-                ${visibleOrders.map(o => {
-                  const stageIdx = Math.max(0, STAGES.findIndex(s => s.key === o.stage));
-                  const needsPay = o.dpStatus !== 'verified' || o.finalStatus !== 'verified';
-                  return `
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-                      <div class="flex flex-col md:flex-row md:items-start justify-between gap-3">
-                        <div class="space-y-1.5 min-w-0">
-                          <div class="flex flex-wrap items-center gap-2">
-                            <span class="px-2.5 py-0.5 rounded-lg bg-slate-900 dark:bg-slate-700 text-white text-xs font-extrabold">${esc(o.id)}</span>
-                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(o.stage)}">${esc(o.stage)}</span>
-                            ${payBadge(o.dpStatus, 'DP')}
-                            ${payBadge(o.finalStatus, 'Sisa')}
-                          </div>
-                          <h2 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h2>
-                          <p class="text-xs text-slate-500 dark:text-slate-400">
-                            ${esc(o.serviceName)} (${o.qty} ${esc(o.unitLabel)} • ${esc(o.pptRatio || o.paperSize)}) • Deadline: <b class="text-slate-700 dark:text-slate-300">${formatDeadline(o.deadline)}</b> • Revisi: <b>${o.revisionsUsed || 0}/${o.maxRevisions || 4}</b>
-                          </p>
-                        </div>
-                        <div class="text-left md:text-right shrink-0">
-                          <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
-                          <div class="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">DP ${formatRp(o.dpAmount)} • Sisa ${formatRp(o.finalAmount)}</div>
-                        </div>
-                      </div>
-
-                      <!-- PROGRES 5 TAHAP -->
-                      <div class="grid grid-cols-5 gap-1.5">
-                        ${STAGES.map((st, idx) => `
-                          <div class="space-y-1">
-                            <div class="h-1.5 rounded-full ${idx <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-400' : 'bg-slate-200 dark:bg-slate-800'}"></div>
-                            <div class="text-[10px] font-bold truncate ${idx <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-600'}">${esc(st.short)}</div>
-                          </div>
-                        `).join('')}
-                      </div>
-
-                      <!-- LOG PROGRES -->
-                      <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Riwayat Progres</div>
-                        ${(o.logs || []).slice().reverse().slice(0, 4).map(l => `
-                          <div class="flex items-start gap-2 text-xs">
-                            <span class="px-1.5 py-0.5 rounded bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold shrink-0 text-[10px]">${esc(l.time)}</span>
-                            <span class="text-slate-700 dark:text-slate-300">${esc(l.text)}</span>
-                          </div>
-                        `).join('')}
-                      </div>
-
-                      <div class="flex flex-wrap items-center gap-2 pt-1">
-                        ${needsPay ? `<button type="button" onclick="app.openPaymentView('${esc(o.id)}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">Bayar / Lihat QRIS</button>` : ''}
-                        <button type="button" onclick="app.sendOrderWA('${esc(o.id)}')" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Kirim / Chat WhatsApp</button>
-                        <button type="button" onclick="app.copyOrderDetail('${esc(o.id)}')" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Salin Detail</button>
-                      </div>
+                ${needsFormatUpload ? `
+                  <!-- KHUSUS LAPRAK & TB: FILE FORMAT KAMPUS / JURUSAN -->
+                  <div class="sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5 fade-in">
+                    <div>
+                      <div class="text-sm font-extrabold text-indigo-900 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
+                      <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5 leading-relaxed">
+                        Karena aturan format ${calc.serviceKey === 'laprak' ? 'Laporan Praktikum' : 'Laporan Tugas Besar'} berbeda di tiap kampus/jurusan, unggah file panduan atau template resminya di sini (PDF, DOC/DOCX, atau gambar JPG/PNG).
+                      </p>
                     </div>
-                  `;
-                }).join('')}
-              </div>
-            ` : `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-10 text-center space-y-2">
-                <div class="text-sm font-extrabold text-slate-800 dark:text-slate-200">${q ? 'Pesanan tidak ditemukan' : 'Belum ada pesanan di perangkat ini'}</div>
-                <p class="text-xs text-slate-500 dark:text-slate-400">${q ? 'Coba cek ulang kode order atau nomor WhatsApp yang kamu masukkan.' : 'Buat pesanan melalui Kalkulator & Form Order atau cari pesananmu lewat kolom pencarian di atas.'}</p>
-              </div>
-            `}
-          </div>
-        `;
-      }
 
-      // MODAL AKUN KLIEN (OPSIONAL)
-      function renderAuthModal() {
-        const modal = document.getElementById('auth-modal');
-        if (!ui.authModalMode) {
-          modal.classList.add('hidden');
-          modal.classList.remove('flex');
-          modal.innerHTML = '';
-          return;
-        }
-        const isReg = ui.authModalMode === 'register';
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        modal.innerHTML = `
-          <form onsubmit="app.handleAuthSubmit(event)" class="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl p-6 space-y-4 shadow-xl fade-in my-8">
-            <div class="flex items-center justify-between">
-              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">${isReg ? 'Daftar Akun Klien' : 'Masuk Akun Klien'}</h2>
-              <button type="button" onclick="app.closeAuthModal()" class="text-slate-400 hover:text-slate-700 dark:hover:text-white text-xl font-bold leading-none">&times;</button>
-            </div>
-            <p class="text-xs text-slate-500 dark:text-slate-400">Opsional — memudahkan isi otomatis nama &amp; nomor WA serta menyimpan daftar pesanan di browser ini.</p>
+                    <div>
+                      <label for="f-campus" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Asal Kampus / Jurusan (Opsional)</label>
+                      <input id="f-campus" type="text" value="${esc(calc.campusInfo)}" oninput="app.updateDetailField('campusInfo', this.value)" placeholder="contoh: Nama Kampus — Program Studi / Jurusan" class="w-full px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                    </div>
 
-            ${isReg ? `
-              <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Lengkap *</label>
-                <input id="auth-name" type="text" required placeholder="Nama kamu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-              </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">No. WhatsApp *</label>
-                <input id="auth-wa" type="tel" required placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-              </div>
-            ` : ''}
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email *</label>
-              <input id="auth-email" type="email" required placeholder="nama@email.com" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-            </div>
-
-            <div>
-              <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kata Sandi *</label>
-              <div class="relative">
-                <input id="auth-pw" type="password" required minlength="${isReg ? 6 : 1}" placeholder="${isReg ? 'Min. 6 karakter' : 'Kata sandi akun'}" class="w-full px-3.5 py-2.5 pr-20 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs font-semibold text-slate-900 dark:text-white" />
-                <button id="auth-pw-toggle" type="button" onclick="app.togglePwVisibility('auth-pw', 'auth-pw-toggle')" class="absolute right-2.5 top-1/2 -translate-y-1/2 text-[11px] font-bold text-slate-500 hover:text-indigo-600 dark:text-slate-400">Lihat</button>
-              </div>
-            </div>
-
-            <button type="submit" class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
-              ${isReg ? 'Buat Akun' : 'Masuk'}
-            </button>
-
-            <div class="text-center text-xs text-slate-500 dark:text-slate-400">
-              ${isReg
-                ? `Sudah punya akun? <button type="button" onclick="app.openAuthModal('login')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Masuk di sini</button>`
-                : `Belum punya akun? <button type="button" onclick="app.openAuthModal('register')" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Daftar sekarang</button>`}
-            </div>
-          </form>
-        `;
-      }
-
-      function render() {
-        state = loadState();
-        ui.theme = getTheme();
-        applyTheme(ui.theme);
-        renderHeader();
-
-        const el = document.getElementById('app-view');
-        if (ui.view === 'home') renderHome(el);
-        else if (ui.view === 'order') renderOrder(el);
-        else if (ui.view === 'tracking') renderTracking(el);
-        else if (ui.view === 'payment') renderPaymentView(el);
-
-        renderAuthModal();
-      }
-
-      window.app = {
-        toggleTheme() {
-          ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
-          applyTheme(ui.theme);
-          render();
-        },
-        setTab(tab) {
-          ui.view = tab;
-          render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        },
-        openPaymentView(orderId) {
-          const order = state.orders.find(o => o.id === orderId);
-          if (!order) return toast('Pesanan tidak ditemukan.', 'warning');
-          ui.activePaymentOrderId = orderId;
-          ui.paymentStage = (order.dpStatus === 'verified' && order.finalStatus !== 'verified') ? 'final' : 'dp';
-          ui.view = 'payment';
-          render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        },
-        startOrderWithService(serviceKey) {
-          this.selectService(serviceKey, false);
-          ui.view = 'order';
-          render();
-          setTimeout(() => {
-            document.getElementById('qty-reveal-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }, 80);
-        },
-        selectService(serviceKey, shouldRender = true) {
-          const meta = SERVICE_META[serviceKey];
-          if (!meta) return;
-          const prevKey = calc.serviceKey;
-          calc.serviceKey = serviceKey;
-          calc.qty = meta.defaultQty;
-          calc.addons.pageNumberCustom = false;
-          calc.addons.pageNumberQty = (serviceKey === 'makalah' || serviceKey === 'tb') ? meta.defaultQty : 10;
-
-          if (serviceKey === 'ppt') {
-            calc.paperSize = 'Tanpa Cetak';
-            calc.paperSelected = prevKey === 'ppt' ? calc.paperSelected : false;
-            calc.pptRatio = prevKey === 'ppt' ? calc.pptRatio : '';
-            calc.addons.pageNumber = false;
-            calc.addons.mendeley = false;
-            calc.addons.equation = false;
-            calc.addons.bundelLogbook = false;
-          } else {
-            if (prevKey === 'ppt' || prevKey !== serviceKey) {
-              calc.paperSelected = prevKey === serviceKey ? calc.paperSelected : false;
-              if (!calc.paperSelected) calc.paperSize = '';
-              calc.pptRatio = '';
-            }
-            if (serviceKey !== 'tb') calc.addons.bundelLogbook = false;
-          }
-          calc.step = 'service';
-          if (shouldRender) {
-            render();
-            setTimeout(() => {
-              document.getElementById('qty-reveal-box')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-            }, 60);
-          }
-        },
-        setQty(val, shouldRender = false) {
-          const n = Math.max(1, parseInt(val, 10) || 1);
-          calc.qty = n;
-          if (!calc.addons.pageNumberCustom && (calc.serviceKey === 'makalah' || calc.serviceKey === 'tb')) {
-            calc.addons.pageNumberQty = n;
-          }
-          if (shouldRender) {
-            render();
-            return;
-          }
-          // Update sidebar live without losing input focus
-          const sidebar = document.querySelector('#app-view aside');
-          if (sidebar) {
-            const temp = document.createElement('div');
-            temp.innerHTML = renderOrderSidebar(computeCalcPricing());
-            sidebar.replaceWith(temp.firstElementChild);
-          }
-        },
-        stepQty(delta) {
-          this.setQty(Math.max(1, (parseInt(calc.qty, 10) || 1) + delta), true);
-        },
-        goToStep(step) {
-          if (step === 'paper' && !calc.serviceKey) return toast('Pilih layanan utama terlebih dahulu.', 'warning');
-          if ((step === 'addons' || step === 'details') && (!calc.serviceKey || !calc.paperSelected)) {
-            return toast(`Pilih ${calc.serviceKey === 'ppt' ? 'rasio slide' : 'ukuran kertas'} terlebih dahulu.`, 'warning');
-          }
-          calc.step = step;
-          render();
-          window.scrollTo({ top: 0, behavior: 'smooth' });
-        },
-        selectPaper(paper) {
-          calc.paperSize = paper;
-          calc.pptRatio = '';
-          calc.paperSelected = true;
-          render();
-          setTimeout(() => {
-            document.getElementById('paper-next-btn')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }, 60);
-        },
-        selectPptRatio(ratio) {
-          calc.pptRatio = ratio;
-          calc.paperSize = 'Tanpa Cetak';
-          calc.paperSelected = true;
-          render();
-          setTimeout(() => {
-            document.getElementById('paper-next-btn')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-          }, 60);
-        },
-        toggleAddon(key) {
-          calc.addons[key] = !calc.addons[key];
-          if (key === 'pageNumber' && calc.addons.pageNumber && !calc.addons.pageNumberCustom) {
-            calc.addons.pageNumberQty = (calc.serviceKey === 'makalah' || calc.serviceKey === 'tb') ? calc.qty : 10;
-          }
-          render();
-        },
-        setAddonNumber(key, val) {
-          const n = Math.max(1, parseInt(val, 10) || 1);
-          calc.addons[key] = n;
-          if (key === 'pageNumberQty') calc.addons.pageNumberCustom = true;
-          const activeId = document.activeElement?.id;
-          const caret = document.activeElement?.selectionStart;
-          render();
-          if (activeId) {
-            const inp = document.getElementById(activeId);
-            if (inp) { inp.focus(); try { if (typeof caret === 'number') inp.setSelectionRange(caret, caret); } catch {} }
-          }
-        },
-        setGroupSplit(delta) {
-          calc.groupSplit = Math.max(1, Math.min(10, (calc.groupSplit || 1) + delta));
-          render();
-        },
-        updateDetailField(field, val) {
-          calc[field] = val;
-        },
-        submitOrder(e) {
-          e.preventDefault();
-          if (!calc.serviceKey || !calc.paperSelected) {
-            return toast('Lengkapi layanan dan ukuran kertas dulu.', 'warning');
-          }
-          const name = calc.clientName.trim();
-          const wa = calc.clientWa.trim();
-          const title = calc.title.trim();
-          if (!name || !wa || !title) {
-            return toast('Nama, No. WA, dan Judul wajib diisi.', 'warning');
-          }
-
-          const meta = SERVICE_META[calc.serviceKey];
-          const pricing = computeCalcPricing();
-          const user = getCurrentUser();
-          const newId = generateOrderCode();
-          const newOrder = {
-            id: newId,
-            createdAt: todayISO(),
-            deadline: (calc.deadline || getDefaultDeadline()).replace('T', ' '),
-            clientEmail: user?.email || '',
-            clientName: name,
-            clientWa: wa,
-            title,
-            serviceKey: calc.serviceKey,
-            serviceName: meta.name,
-            qty: Math.max(1, parseInt(calc.qty, 10) || 1),
-            unitLabel: meta.unitLabel,
-            paperSize: calc.serviceKey === 'ppt' ? 'Tanpa Cetak' : calc.paperSize,
-            pptRatio: calc.serviceKey === 'ppt' ? calc.pptRatio : '',
-            addonsSummary: pricing.addonLabels.length ? pricing.addonLabels.join(', ') : 'Tidak ada add-on',
-            driveLink: calc.driveLink.trim(),
-            groupSplit: calc.groupSplit || 1,
-            subtotal: pricing.subtotal,
-            expressFee: pricing.expressFee,
-            total: pricing.total,
-            dpAmount: pricing.dpAmount,
-            finalAmount: pricing.finalAmount,
-            dpStatus: 'unpaid',
-            finalStatus: 'unpaid',
-            channel: 'dana',
-            mdrAmount: 0,
-            stage: STAGES[0].key,
-            revisionsUsed: 0,
-            maxRevisions: Number(state.settings.maxRevisions) || 4,
-            logs: [{ time: nowShortLabel(), text: `Pesanan ${newId} dibuat oleh klien melalui Portal ZeroRev.` }]
-          };
-
-          state.orders.unshift(newOrder);
-          if (!saveState()) return;
-          rememberMyOrderId(newId);
-
-          calc = createFreshCalc();
-          ui.activePaymentOrderId = newId;
-          ui.paymentStage = 'dp';
-          ui.view = 'payment';
-          toast(`Pesanan ${newId} berhasil dibuat! Silakan lanjut ke pembayaran QRIS.`);
-          render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        },
-        setPaymentChannel(ch) {
-          const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
-          if (!order) return;
-          order.channel = ch === 'bri' ? 'bri' : 'dana';
-          saveState();
-          render();
-        },
-        setPaymentStage(stage) {
-          ui.paymentStage = stage === 'final' ? 'final' : 'dp';
-          render();
-        },
-        copyPaymentAmount() {
-          const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
-          if (!order) return;
-          const amount = ui.paymentStage === 'final' ? order.finalAmount : order.dpAmount;
-          copyText(String(Math.round(amount)), `Nominal ${formatRp(amount)} disalin!`);
-        },
-        copyOrderDetail(orderId) {
-          const order = state.orders.find(o => o.id === orderId);
-          if (!order) return;
-          copyText(buildOrderDetailText(order), `Detail pesanan ${orderId} disalin!`);
-        },
-        sendOrderWA(orderId) {
-          const order = state.orders.find(o => o.id === orderId);
-          if (!order) return;
-          const wa = getAdminWa();
-          const msg = buildOrderDetailText(order);
-          window.open(`https://wa.me/${wa}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener');
-        },
-        markPaymentSent() {
-          const order = state.orders.find(o => o.id === ui.activePaymentOrderId);
-          if (!order) return;
-          const field = ui.paymentStage === 'final' ? 'finalStatus' : 'dpStatus';
-          if (order[field] === 'verified') return;
-          const label = ui.paymentStage === 'final' ? 'Pelunasan 50%' : 'DP 50%';
-          const chName = order.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
-          order[field] = 'pending_verify';
-          order.logs = Array.isArray(order.logs) ? order.logs : [];
-          order.logs.push({ time: nowShortLabel(), text: `Klien menandai sudah transfer ${label} via ${chName}. Menunggu verifikasi admin.` });
-          if (saveState()) {
-            toast(`Terima kasih! Status ${label} diubah ke Menunggu Verifikasi Admin.`);
-            render();
-          }
-        },
-        copyText(text, msg) {
-          copyText(text, msg);
-        },
-        setTrackingSearch(val) {
-          ui.trackingSearch = val;
-          const inp = document.getElementById('tracking-search-input');
-          const caret = inp ? inp.selectionStart : null;
-          render();
-          const next = document.getElementById('tracking-search-input');
-          if (next) { next.focus(); if (typeof caret === 'number') next.setSelectionRange(caret, caret); }
-        },
-        trackSpecificOrder(orderId) {
-          ui.trackingSearch = orderId;
-          ui.view = 'tracking';
-          render();
-          window.scrollTo({ top: 0, behavior: 'instant' });
-        },
-        openAuthModal(mode) {
-          ui.authModalMode = mode;
-          renderAuthModal();
-        },
-        closeAuthModal() {
-          ui.authModalMode = '';
-          renderAuthModal();
-        },
-        togglePwVisibility(inputId, btnId) {
-          const inp = document.getElementById(inputId);
-          const btn = document.getElementById(btnId);
-          if (!inp || !btn) return;
-          const hidden = inp.type === 'password';
-          inp.type = hidden ? 'text' : 'password';
-          btn.textContent = hidden ? 'Sembunyikan' : 'Lihat';
-        },
-        async handleAuthSubmit(e) {
-          e.preventDefault();
-          const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
-          const pw = document.getElementById('auth-pw')?.value || '';
-          const users = loadUsers();
-          let hash = '';
-          try { hash = await sha256(pw); }
-          catch { return toast('Browser memerlukan HTTPS atau localhost untuk fitur login.', 'error'); }
-
-          if (ui.authModalMode === 'register') {
-            const name = (document.getElementById('auth-name')?.value || '').trim();
-            const wa = (document.getElementById('auth-wa')?.value || '').trim();
-            if (!name || !wa || !email || pw.length < 6) return toast('Lengkapi semua kolom (kata sandi min. 6).', 'warning');
-            if (users.some(u => u.email.toLowerCase() === email)) return toast('Email sudah terdaftar. Silakan masuk.', 'warning');
-            const newUser = { email, passwordHash: hash, name, wa, createdAt: todayISO() };
-            users.push(newUser);
-            if (!saveUsers(users)) return;
-            setCurrentUser({ email, name, wa });
-            if (!calc.clientName) calc.clientName = name;
-            if (!calc.clientWa) calc.clientWa = wa;
-            ui.authModalMode = '';
-            toast('Akun berhasil dibuat!');
-            render();
-          } else {
-            const found = users.find(u => u.email.toLowerCase() === email && u.passwordHash === hash);
-            if (!found) return toast('Email atau kata sandi tidak cocok.', 'error');
-            setCurrentUser({ email: found.email, name: found.name || found.email, wa: found.wa || '' });
-            if (!calc.clientName) calc.clientName = found.name || '';
-            if (!calc.clientWa) calc.clientWa = found.wa || '';
-            ui.authModalMode = '';
-            toast('Berhasil masuk!');
-            render();
-          }
-        },
-        logoutClient() {
-          setCurrentUser(null);
-          toast('Kamu sudah keluar dari akun.');
-          render();
-        }
-      };
-
-      render();
-    })();
-  </script>
-</body>
-</html>
+                    ${ff ? `
+                      <div class="p-3.5 rounded-xl bg-white dark:bg-slate-900 border ${ff.tooLarge ? 'border-amber-400 dark:border-amber-600' : 'border-teal-300 dark:border-teal-700'} flex items-center justify-between gap-3">
+                        <div class="min-w-0">
+                          <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${esc(ff.name)}</div>
+                          <div class="text-[11px] ${ff.tooLarge ? 'text-amber-700 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400'}">
+                            ${formatBytes(ff.size)}${ff.tooLarge ? ' • File > 1,2 MB: sertakan juga lewat Link Drive atau chat WhatsApp agar file terkirim utuh.' : ' • Siap dilampirkan ke pesanan.'}
+                          </div>
+                        </div>
+                        <button type="button" onclick="app.removeFormatFile()" class="px-2.5 py-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold hover:bg-rose-50 dark:hover:bg-rose-950/60 shrink-0">Hapus</button>
+                      </div>
+                    ` : `
+                      <label class="flex flex-col items-center justify-center gap-1.5 p-5 rounded-xl border-2 border-dashed border-indigo-300 dark:border-indigo-700 bg-white/80 dark:bg-slate-900/70 hover:bg-white dark:hover:bg-slate-900 cursor-pointer transition text-center">
+                        <svg class="w-7 h-7 text-indigo-500 dark:text-indigo-400" viewBox="0 0 24 24" fill="none" stroke="
