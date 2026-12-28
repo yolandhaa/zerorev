@@ -36,6 +36,8 @@
     }
   </script>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
   <style>
     :root { color-scheme: light; }
     html.dark { color-scheme: dark; }
@@ -83,12 +85,17 @@
     (() => {
       'use strict';
 
-      const STORAGE_KEY = 'zerorev_studio_v1';
-      const ADMIN_AUTH_KEY = 'zerorev_admin_session_v1';
-      const ADMIN_PIN_KEY = 'zerorev_admin_pin_v1';
+      const SUPABASE_URL = 'https://tnmutwakyiwwtckprpcz.supabase.co';
+      const SUPABASE_ANON_KEY = 'sb_publishable_j95H6g6rHbVS7_7WH4lXLQ_MXIuUcHr';
+      const ADMIN_EMAIL = '2503009@itg.ac.id';
+      const QRIS_BUCKET = 'qris';
+      const FORMAT_BUCKET = 'order-formats';
+
       const THEME_KEY = 'zerorev_theme_v1';
-      const DEFAULT_PIN = '200620';
       const DEFAULT_WA = '6285861898261';
+      const OLD_PLACEHOLDER_WA = '6281234567890';
+      const MAX_QRIS_BYTES = 2 * 1024 * 1024;
+      const ALLOWED_QRIS_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
@@ -98,6 +105,20 @@
         { key: 'Selesai & File Terkirim', short: 'Selesai' },
         { key: 'Dibatalkan', short: 'Dibatalkan' }
       ];
+
+      const sb = (window.supabase && typeof window.supabase.createClient === 'function')
+        ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
+        : null;
+
+      function toNum(val, fallback) {
+        if (val === undefined || val === null || val === '') return fallback;
+        const n = Number(val);
+        return Number.isFinite(n) ? Math.max(0, n) : fallback;
+      }
+
+      function isAdminUser(user) {
+        return Boolean(user && String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL);
+      }
 
       function getDefaultState() {
         return {
@@ -133,46 +154,82 @@
         };
       }
 
-      function loadState() {
+      function mergeConfig(remoteSettings, remoteRates) {
         const def = getDefaultState();
-        try {
-          const raw = localStorage.getItem(STORAGE_KEY);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (parsed && typeof parsed === 'object') {
-              return {
-                settings: { ...def.settings, ...(parsed.settings || {}) },
-                rates: { ...def.rates, ...(parsed.rates || {}) },
-                orders: Array.isArray(parsed.orders) ? parsed.orders : []
-              };
-            }
-          }
-        } catch {}
-        return def;
-      }
+        const rs = (remoteSettings && typeof remoteSettings === 'object') ? remoteSettings : {};
+        const rr = (remoteRates && typeof remoteRates === 'object') ? remoteRates : {};
 
-      function saveState() {
-        try {
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-          return true;
-        } catch {
-          return false;
+        const mergedSettings = { ...def.settings, ...rs };
+        if (!mergedSettings.whatsapp || mergedSettings.whatsapp === OLD_PLACEHOLDER_WA) {
+          mergedSettings.whatsapp = DEFAULT_WA;
         }
+        mergedSettings.maxRevisions = Math.max(0, parseInt(mergedSettings.maxRevisions, 10) || def.settings.maxRevisions);
+        mergedSettings.mdrPercent = toNum(mergedSettings.mdrPercent, def.settings.mdrPercent);
+
+        const mergedRates = {
+          ratesVersion: 4,
+          makalahBase: toNum(rr.makalahBase, def.rates.makalahBase),
+          makalahPerUnit: toNum(rr.makalahPerUnit, def.rates.makalahPerUnit),
+          laprakBase: toNum(rr.laprakBase, def.rates.laprakBase),
+          laprakPerUnit: toNum(rr.laprakPerUnit, def.rates.laprakPerUnit),
+          tbBase: toNum(rr.tbBase, def.rates.tbBase),
+          tbPerUnit: toNum(rr.tbPerUnit, def.rates.tbPerUnit),
+          logbookMin: toNum(rr.logbookMin, def.rates.logbookMin),
+          logbookPerUnit: toNum(rr.logbookPerUnit, def.rates.logbookPerUnit),
+          pptBase: toNum(rr.pptBase, def.rates.pptBase),
+          pptPerUnit: toNum(rr.pptPerUnit, def.rates.pptPerUnit),
+          paperA4Fee: toNum(rr.paperA4Fee, def.rates.paperA4Fee),
+          paperA5Fee: toNum(rr.paperA5Fee, def.rates.paperA5Fee),
+          paperF4Fee: toNum(rr.paperF4Fee, def.rates.paperF4Fee),
+          addonPageNumberPerPage: toNum(rr.addonPageNumberPerPage, def.rates.addonPageNumberPerPage),
+          addonMendeleyPer10: toNum(rr.addonMendeleyPer10, def.rates.addonMendeleyPer10),
+          addonExcelFlat: toNum(rr.addonExcelFlat, def.rates.addonExcelFlat),
+          addonBaganPerItem: toNum(rr.addonBaganPerItem, def.rates.addonBaganPerItem),
+          addonEquationFlat: toNum(rr.addonEquationFlat, def.rates.addonEquationFlat),
+          addonBundelLogbook: toNum(rr.addonBundelLogbook, def.rates.addonBundelLogbook),
+          expressPercent: toNum(rr.expressPercent, def.rates.expressPercent)
+        };
+
+        return { settings: mergedSettings, rates: mergedRates };
       }
 
-      function getAdminPin() {
-        try { return localStorage.getItem(ADMIN_PIN_KEY) || DEFAULT_PIN; } catch { return DEFAULT_PIN; }
-      }
-
-      function isAuthed() {
-        try { return sessionStorage.getItem(ADMIN_AUTH_KEY) === '1'; } catch { return false; }
-      }
-
-      function setAuthed(val) {
-        try {
-          if (val) sessionStorage.setItem(ADMIN_AUTH_KEY, '1');
-          else sessionStorage.removeItem(ADMIN_AUTH_KEY);
-        } catch {}
+      function mapOrder(row) {
+        if (!row || typeof row !== 'object') return null;
+        return {
+          id: String(row.id || ''),
+          createdAt: row.created_at || row.createdAt || '',
+          createdLabel: row.created_label || row.createdLabel || '',
+          clientName: row.client_name ?? row.clientName ?? '',
+          clientWa: row.client_wa ?? row.clientWa ?? '',
+          campusInfo: row.campus_info ?? row.campusInfo ?? '',
+          title: row.title || '',
+          serviceKey: row.service_key ?? row.serviceKey ?? '',
+          serviceName: row.service_name ?? row.serviceName ?? '',
+          unitLabel: row.unit_label ?? row.unitLabel ?? '',
+          qty: Math.max(1, parseInt(row.qty, 10) || 1),
+          paperSize: row.paper_size ?? row.paperSize ?? '',
+          pptRatio: row.ppt_ratio ?? row.pptRatio ?? '',
+          addonsSummary: row.addons_summary ?? row.addonsSummary ?? '',
+          pricingLines: Array.isArray(row.pricing_lines) ? row.pricing_lines : (Array.isArray(row.pricingLines) ? row.pricingLines : []),
+          deadline: row.deadline || '',
+          formatFile: (row.format_file && typeof row.format_file === 'object') ? row.format_file : ((row.formatFile && typeof row.formatFile === 'object') ? row.formatFile : null),
+          driveLink: row.drive_link ?? row.driveLink ?? '',
+          groupSplit: Math.max(1, parseInt(row.group_split ?? row.groupSplit, 10) || 1),
+          subtotal: Math.round(Number(row.subtotal) || 0),
+          expressFee: Math.round(Number(row.express_fee ?? row.expressFee) || 0),
+          total: Math.round(Number(row.total) || 0),
+          dpAmount: Math.round(Number(row.dp_amount ?? row.dpAmount) || 0),
+          finalAmount: Math.round(Number(row.final_amount ?? row.finalAmount) || 0),
+          stage: row.stage || STAGES[0].key,
+          channel: (row.channel === 'bri') ? 'bri' : 'dana',
+          dpStatus: row.dp_status ?? row.dpStatus ?? 'unpaid',
+          finalStatus: row.final_status ?? row.finalStatus ?? 'unpaid',
+          dpConfirmedAt: row.dp_confirmed_at ?? row.dpConfirmedAt ?? '',
+          finalConfirmedAt: row.final_confirmed_at ?? row.finalConfirmedAt ?? '',
+          revisionsUsed: Math.max(0, parseInt(row.revisions_used ?? row.revisionsUsed, 10) || 0),
+          maxRevisions: Math.max(0, parseInt(row.max_revisions ?? row.maxRevisions ?? state.settings.maxRevisions, 10) || 4),
+          logs: Array.isArray(row.logs) ? row.logs : []
+        };
       }
 
       function getTheme() {
@@ -214,9 +271,21 @@
         return (s.startsWith('data:image/') || s.startsWith('https://') || s.startsWith('http://')) ? s : '';
       }
 
-      function safeFormatDataUrl(url) {
+      function safeFormatFileUrl(fileObj) {
+        if (!fileObj || typeof fileObj !== 'object') return '';
+        const httpUrl = safeHref(fileObj.url || fileObj.publicUrl || '');
+        if (httpUrl) return httpUrl;
+        const dataUrl = String(fileObj.dataUrl || '').trim();
+        return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|jpg|png|webp));base64,/i.test(dataUrl) ? dataUrl : '';
+      }
+
+      function extractStoragePathFromUrl(url, bucketName) {
         const s = String(url || '').trim();
-        return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|jpg|png|webp));base64,/i.test(s) ? s : '';
+        const marker = `/storage/v1/object/public/${bucketName}/`;
+        const idx = s.indexOf(marker);
+        if (idx === -1) return '';
+        const rawPath = s.slice(idx + marker.length).split('?')[0];
+        try { return decodeURIComponent(rawPath); } catch { return rawPath; }
       }
 
       function formatBytes(bytes) {
@@ -261,12 +330,20 @@
         el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
         el.textContent = message;
         root.appendChild(el);
-        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3000);
+        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3200);
       }
 
-      let state = loadState();
+      let state = getDefaultState();
       let ui = {
         theme: getTheme(),
+        authReady: false,
+        user: null,
+        loginBusy: false,
+        loadingData: false,
+        savingRates: false,
+        savingSettings: false,
+        uploadingQris: '',
+        busyOrderId: '',
         tab: 'orders',
         search: '',
         filterStage: 'ALL',
@@ -280,13 +357,64 @@
           ui.theme = getTheme();
           applyTheme(ui.theme);
           if (ui.tab !== 'rates' && ui.tab !== 'qris') render();
-        } else if (e.key === STORAGE_KEY) {
-          state = loadState();
-          if (isAuthed() && ui.tab === 'orders' && document.activeElement?.id !== 'admin-search-input') {
-            render();
-          }
         }
       });
+
+      // SUPABASE DATA HELPERS
+      async function loadAllData(silent = false) {
+        if (!sb || !isAdminUser(ui.user)) return;
+        ui.loadingData = true;
+        if (!silent) render();
+
+        try {
+          const [cfgRes, ordersRes] = await Promise.all([
+            sb.from('app_settings').select('settings, rates').eq('id', 1).maybeSingle(),
+            sb.from('orders').select('*').order('created_at', { ascending: false })
+          ]);
+
+          if (cfgRes.error) throw cfgRes.error;
+          if (ordersRes.error) throw ordersRes.error;
+
+          if (cfgRes.data) {
+            const merged = mergeConfig(cfgRes.data.settings, cfgRes.data.rates);
+            state.settings = merged.settings;
+            state.rates = merged.rates;
+          } else {
+            const def = getDefaultState();
+            state.settings = def.settings;
+            state.rates = def.rates;
+          }
+
+          state.orders = Array.isArray(ordersRes.data)
+            ? ordersRes.data.map(mapOrder).filter(Boolean)
+            : [];
+        } catch (err) {
+          console.error('Gagal memuat data Supabase:', err);
+          toast(`Gagal memuat data: ${err.message || 'kesalahan jaringan'}`, 'error');
+        } finally {
+          ui.loadingData = false;
+          render();
+        }
+      }
+
+      async function persistAppSettings(nextSettings, nextRates) {
+        if (!sb) throw new Error('Koneksi Supabase belum siap.');
+        const { error } = await sb
+          .from('app_settings')
+          .upsert({ id: 1, settings: nextSettings, rates: nextRates }, { onConflict: 'id' });
+        if (error) throw error;
+      }
+
+      function renderLoadingScreen() {
+        return `
+          <div class="min-h-screen flex items-center justify-center p-4">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-8 py-7 text-center space-y-3 shadow-sm">
+              <div class="w-7 h-7 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
+              <div class="text-xs font-bold text-slate-600 dark:text-slate-300">Memeriksa sesi admin...</div>
+            </div>
+          </div>
+        `;
+      }
 
       function renderLogin() {
         const isDark = ui.theme === 'dark';
@@ -304,12 +432,19 @@
                   </svg>
                 </div>
                 <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Admin Panel ${esc(state.settings.studioName || 'ZeroRev')}</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Masukkan PIN admin untuk mengelola pesanan, tarif, dan QRIS.</p>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Masuk dengan akun admin Supabase untuk mengelola pesanan, tarif, dan QRIS.</p>
               </div>
-              <form onsubmit="admin.login(event)" class="space-y-3">
-                <input id="pin-input" type="password" inputmode="numeric" required placeholder="Masukkan PIN admin" class="w-full text-center tracking-widest px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition">
-                  Masuk Dashboard
+              <form onsubmit="admin.login(event)" class="space-y-3.5">
+                <div>
+                  <label for="admin-email-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Admin</label>
+                  <input id="admin-email-input" name="email" type="email" required autocomplete="username" value="${esc(ADMIN_EMAIL)}" placeholder="2503009@itg.ac.id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="admin-password-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kata Sandi</label>
+                  <input id="admin-password-input" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <button type="submit" ${ui.loginBusy ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
+                  ${ui.loginBusy ? 'Memverifikasi...' : 'Masuk Dashboard'}
                 </button>
               </form>
               <div class="text-center">
@@ -358,11 +493,12 @@
                   </div>
                   <div class="leading-tight min-w-0">
                     <div class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">Admin — ${esc(state.settings.studioName || 'ZeroRev')}</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Kelola Pesanan, Tarif &amp; QRIS</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(ui.user?.email || ADMIN_EMAIL)} • Supabase Live</div>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
                   <a href="index.html" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">Portal Klien</a>
+                  <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} title="Muat ulang data dari Supabase" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 disabled:opacity-50">${ui.loadingData ? 'Memuat...' : 'Muat Ulang'}</button>
                   <button type="button" onclick="admin.toggleTheme()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">${isDark ? '☀️' : '🌙'}</button>
                   <button type="button" onclick="admin.logout()" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50">Keluar</button>
                 </div>
@@ -406,6 +542,15 @@
       }
 
       function renderOrdersListHtml() {
+        if (ui.loadingData && !state.orders.length) {
+          return `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+              <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
+              <div class="text-xs font-bold text-slate-500">Memuat daftar pesanan dari Supabase...</div>
+            </div>
+          `;
+        }
+
         const q = ui.search.trim().toLowerCase();
         const filtered = state.orders.filter(o => {
           const matchStage = ui.filterStage === 'ALL' || o.stage === ui.filterStage;
@@ -425,7 +570,7 @@
         if (!filtered.length) {
           return `
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs sm:text-sm text-slate-500">
-              ${q ? `Tidak ada pesanan cocok dengan "${esc(ui.search)}".` : 'Belum ada pesanan yang tersimpan di browser ini.'}
+              ${q ? `Tidak ada pesanan cocok dengan "${esc(ui.search)}".` : 'Belum ada pesanan di database Supabase.'}
             </div>
           `;
         }
@@ -434,8 +579,10 @@
           const dl = getDeadlineMeta(o.deadline);
           const express = isExpressOrder(o);
           const isDoneOrCancel = o.stage === 'Selesai & File Terkirim' || o.stage === 'Dibatalkan';
+          const isBusy = ui.busyOrderId === o.id;
           const driveHref = safeHref(o.driveLink);
-          const fileHref = o.formatFile ? safeFormatDataUrl(o.formatFile.dataUrl) : '';
+          const fileHref = safeFormatFileUrl(o.formatFile);
+          const isExternalFile = fileHref.startsWith('http');
           const waDigits = normalizeWa(o.clientWa);
           const waClientUrl = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Halo ${o.clientName}, terkait pesanan *${o.id}* (${o.title}) di ${state.settings.studioName || 'ZeroRev'}, status saat ini: *${o.stage}*.`)}` : '';
           const maxRev = Number(o.maxRevisions || state.settings.maxRevisions) || 4;
@@ -443,7 +590,7 @@
           const channelLabel = o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
 
           return `
-            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 ${isBusy ? 'opacity-70 pointer-events-none' : ''}">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
@@ -484,7 +631,7 @@
                   ${o.formatFile?.name ? `
                     <div class="flex flex-wrap items-center justify-between gap-2">
                       <span class="text-slate-700 dark:text-slate-200"><b>File Format:</b> ${esc(o.formatFile.name)} (${formatBytes(o.formatFile.size)})${o.formatFile.tooLarge ? ' — cek Drive/WA' : ''}</span>
-                      ${fileHref ? `<a href="${esc(fileHref)}" download="${esc(o.formatFile.name)}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Unduh File</a>` : ''}
+                      ${fileHref ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(o.formatFile.name)}"`} class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">${isExternalFile ? 'Buka / Unduh File' : 'Unduh File'}</a>` : ''}
                     </div>
                   ` : ''}
                   ${o.driveLink ? `
@@ -503,7 +650,7 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-500 mb-1">Status DP 50%</label>
+                  <label class="block font-bold text-slate-500 mb-1">Status DP 50%${o.dpConfirmedAt ? ` • ${esc(o.dpConfirmedAt)}` : ''}</label>
                   <select onchange="admin.updatePayStatus('${esc(o.id)}', 'dp', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
                     <option value="unpaid" ${o.dpStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
                     <option value="pending_verify" ${o.dpStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
@@ -511,7 +658,7 @@
                   </select>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-500 mb-1">Status Pelunasan 50%</label>
+                  <label class="block font-bold text-slate-500 mb-1">Status Pelunasan 50%${o.finalConfirmedAt ? ` • ${esc(o.finalConfirmedAt)}` : ''}</label>
                   <select onchange="admin.updatePayStatus('${esc(o.id)}', 'final', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
                     <option value="unpaid" ${o.finalStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
                     <option value="pending_verify" ${o.finalStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
@@ -558,10 +705,6 @@
                   <option value="deadline" ${ui.sortBy === 'deadline' ? 'selected' : ''}>Urut: Deadline Terdekat</option>
                 </select>
                 <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">Backup JSON</button>
-                <label class="px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer flex items-center">
-                  Restore JSON
-                  <input type="file" accept=".json,application/json" onchange="admin.importBackup(this)" class="hidden" />
-                </label>
               </div>
             </div>
             <div id="admin-orders-list" class="space-y-4">${renderOrdersListHtml()}</div>
@@ -597,7 +740,7 @@
           <form onsubmit="admin.saveRates(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 fade-in">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan Tarif Layanan</h2>
-              <p class="text-xs text-slate-500">Perubahan langsung sinkron dengan kalkulator di halaman pelanggan (pada browser yang sama).</p>
+              <p class="text-xs text-slate-500">Perubahan langsung tersimpan ke Supabase dan otomatis berlaku di kalkulator Portal Klien semua perangkat.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               ${fields.map(([k, label]) => `
@@ -607,7 +750,9 @@
                 </div>
               `).join('')}
             </div>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Simpan Tarif</button>
+            <button type="submit" ${ui.savingRates ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-60 disabled:cursor-wait">
+              ${ui.savingRates ? 'Menyimpan...' : 'Simpan Tarif'}
+            </button>
           </form>
         `;
       }
@@ -619,8 +764,8 @@
         return `
           <form onsubmit="admin.saveSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 fade-in">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS, WhatsApp &amp; PIN</h2>
-              <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS.</p>
+              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS &amp; WhatsApp</h2>
+              <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -656,38 +801,42 @@
                 <input name="mdrPercent" type="number" min="0" step="0.1" value="${Number(s.mdrPercent) || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS DANA Bisnis (maks. 1 MB)</label>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs" />
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS DANA Bisnis (PNG/JPG/WebP, maks. 2 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs" />
+                ${ui.uploadingQris === 'danaQrisImage' ? `<div class="mt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">Mengunggah QRIS DANA...</div>` : ''}
                 ${danaSrc ? `
                   <div class="mt-2 flex items-start gap-2">
-                    <img src="${esc(danaSrc)}" alt="QRIS DANA" class="h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />
-                    <button type="button" onclick="admin.removeQris('danaQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">Hapus</button>
+                    <img src="${esc(danaSrc)}" alt="QRIS DANA" class="h-36 rounded-xl border border-slate-200 object-contain bg-white p-1.5" />
+                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('danaQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold disabled:opacity-50">Hapus</button>
                   </div>
                 ` : ''}
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS BRI (maks. 1 MB)</label>
-                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs" />
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS BRI (PNG/JPG/WebP, maks. 2 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs" />
+                ${ui.uploadingQris === 'briQrisImage' ? `<div class="mt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">Mengunggah QRIS BRI...</div>` : ''}
                 ${briSrc ? `
                   <div class="mt-2 flex items-start gap-2">
-                    <img src="${esc(briSrc)}" alt="QRIS BRI" class="h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />
-                    <button type="button" onclick="admin.removeQris('briQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">Hapus</button>
+                    <img src="${esc(briSrc)}" alt="QRIS BRI" class="h-36 rounded-xl border border-slate-200 object-contain bg-white p-1.5" />
+                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('briQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold disabled:opacity-50">Hapus</button>
                   </div>
                 ` : ''}
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ganti PIN Admin (kosongkan jika tetap)</label>
-                <input name="newPin" type="password" inputmode="numeric" placeholder="PIN baru (min. 4 digit)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
-              </div>
             </div>
-            <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Simpan Pengaturan</button>
+            <button type="submit" ${ui.savingSettings ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-60 disabled:cursor-wait">
+              ${ui.savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+            </button>
           </form>
         `;
       }
 
       function render() {
         const root = document.getElementById('admin-root');
-        root.innerHTML = isAuthed() ? renderDashboard() : renderLogin();
+        if (!ui.authReady) {
+          root.innerHTML = renderLoadingScreen();
+        } else {
+          root.innerHTML = isAdminUser(ui.user) ? renderDashboard() : renderLogin();
+        }
       }
 
       window.admin = {
@@ -696,24 +845,55 @@
           applyTheme(ui.theme);
           render();
         },
-        login(e) {
+        async login(e) {
           e.preventDefault();
-          const pin = document.getElementById('pin-input').value.trim();
-          if (pin === getAdminPin()) {
-            setAuthed(true);
-            state = loadState();
+          if (ui.loginBusy) return;
+          if (!sb) {
+            return toast('Library Supabase gagal dimuat. Cek koneksi internet kamu.', 'error');
+          }
+          const fd = new FormData(e.target);
+          const email = String(fd.get('email') || '').trim().toLowerCase();
+          const password = String(fd.get('password') || '');
+
+          if (email !== ADMIN_EMAIL) {
+            return toast(`Hanya akun admin ${ADMIN_EMAIL} yang diizinkan masuk.`, 'error');
+          }
+
+          ui.loginBusy = true;
+          render();
+
+          try {
+            const { data, error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) throw error;
+            if (!isAdminUser(data?.user)) {
+              await sb.auth.signOut();
+              throw new Error('Akun ini tidak memiliki hak akses admin.');
+            }
+            ui.user = data.user;
             toast('Berhasil masuk ke Admin Panel!');
+            await loadAllData();
+          } catch (err) {
+            console.error('Login admin gagal:', err);
+            toast(`Gagal masuk: ${err.message || 'Email atau kata sandi salah.'}`, 'error');
+          } finally {
+            ui.loginBusy = false;
             render();
-          } else {
-            toast('PIN admin salah. Silakan coba lagi.', 'error');
           }
         },
-        logout() {
-          setAuthed(false);
+        async logout() {
+          if (sb) {
+            try { await sb.auth.signOut(); } catch {}
+          }
+          ui.user = null;
+          state = getDefaultState();
+          toast('Berhasil keluar dari Admin Panel.');
           render();
         },
+        async refreshData() {
+          await loadAllData();
+          toast('Data terbaru berhasil dimuat.');
+        },
         setTab(tab) {
-          state = loadState();
           ui.tab = tab;
           render();
         },
@@ -732,162 +912,287 @@
           const wrap = document.getElementById('admin-orders-list');
           if (wrap) wrap.innerHTML = renderOrdersListHtml();
         },
-        updateStage(orderId, stage) {
+        async updateStage(orderId, stage) {
           const o = state.orders.find(x => x.id === orderId);
-          if (!o) return;
-          const prevStage = o.stage;
-          o.logs = Array.isArray(o.logs) ? o.logs : [];
-          o.stage = stage;
-          o.logs.push({ time: nowShortLabel(), text: `Admin mengubah status ke "${stage}".` });
-          if (!saveState()) {
-            o.stage = prevStage;
-            o.logs.pop();
-            return toast('Gagal menyimpan perubahan (storage penuh).', 'error');
-          }
-          toast('Status pengerjaan diperbarui.');
+          if (!o || !sb) return;
+          const nextLogs = [...(Array.isArray(o.logs) ? o.logs : []), { time: nowShortLabel(), text: `Admin mengubah status ke "${stage}".` }];
+
+          ui.busyOrderId = orderId;
           render();
-        },
-        updatePayStatus(orderId, type, status) {
-          const o = state.orders.find(x => x.id === orderId);
-          if (!o) return;
-          const key = type === 'dp' ? 'dpStatus' : 'finalStatus';
-          const prevStatus = o[key];
-          o.logs = Array.isArray(o.logs) ? o.logs : [];
-          o[key] = status;
-          o.logs.push({ time: nowShortLabel(), text: `Status ${type === 'dp' ? 'DP 50%' : 'Pelunasan 50%'} diubah menjadi ${status}.` });
-          if (!saveState()) {
-            o[key] = prevStatus;
-            o.logs.pop();
-            return toast('Gagal menyimpan status pembayaran.', 'error');
+          try {
+            const { data, error } = await sb
+              .from('orders')
+              .update({ stage, logs: nextLogs })
+              .eq('id', orderId)
+              .select()
+              .single();
+            if (error) throw error;
+            const mapped = mapOrder(data);
+            if (mapped) {
+              const idx = state.orders.findIndex(x => x.id === orderId);
+              if (idx >= 0) state.orders[idx] = mapped;
+            }
+            toast('Status pengerjaan diperbarui.');
+          } catch (err) {
+            console.error('updateStage gagal:', err);
+            toast(`Gagal memperbarui status: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.busyOrderId = '';
+            render();
           }
-          toast('Status pembayaran diperbarui.');
-          render();
         },
-        updateRevision(orderId, delta) {
+        async updatePayStatus(orderId, type, status) {
           const o = state.orders.find(x => x.id === orderId);
-          if (!o) return;
+          if (!o || !sb) return;
+          const col = type === 'dp' ? 'dp_status' : 'final_status';
+          const nextLogs = [...(Array.isArray(o.logs) ? o.logs : []), { time: nowShortLabel(), text: `Status ${type === 'dp' ? 'DP 50%' : 'Pelunasan 50%'} diubah menjadi ${status}.` }];
+
+          ui.busyOrderId = orderId;
+          render();
+          try {
+            const { data, error } = await sb
+              .from('orders')
+              .update({ [col]: status, logs: nextLogs })
+              .eq('id', orderId)
+              .select()
+              .single();
+            if (error) throw error;
+            const mapped = mapOrder(data);
+            if (mapped) {
+              const idx = state.orders.findIndex(x => x.id === orderId);
+              if (idx >= 0) state.orders[idx] = mapped;
+            }
+            toast('Status pembayaran diperbarui.');
+          } catch (err) {
+            console.error('updatePayStatus gagal:', err);
+            toast(`Gagal memperbarui pembayaran: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.busyOrderId = '';
+            render();
+          }
+        },
+        async updateRevision(orderId, delta) {
+          const o = state.orders.find(x => x.id === orderId);
+          if (!o || !sb) return;
           const prev = Number(o.revisionsUsed) || 0;
           const maxRev = Number(o.maxRevisions || state.settings.maxRevisions) || 4;
           const next = Math.max(0, Math.min(maxRev + 5, prev + delta));
           if (next === prev) return;
-          o.revisionsUsed = next;
-          if (!saveState()) {
-            o.revisionsUsed = prev;
-            return toast('Gagal menyimpan kuota revisi.', 'error');
+
+          ui.busyOrderId = orderId;
+          const wrapBefore = document.getElementById('admin-orders-list');
+          if (wrapBefore) wrapBefore.innerHTML = renderOrdersListHtml();
+
+          try {
+            const { data, error } = await sb
+              .from('orders')
+              .update({ revisions_used: next })
+              .eq('id', orderId)
+              .select()
+              .single();
+            if (error) throw error;
+            const mapped = mapOrder(data);
+            if (mapped) {
+              const idx = state.orders.findIndex(x => x.id === orderId);
+              if (idx >= 0) state.orders[idx] = mapped;
+            }
+            toast(`Revisi minor diperbarui menjadi ${next}/${maxRev}.`);
+          } catch (err) {
+            console.error('updateRevision gagal:', err);
+            toast(`Gagal menyimpan revisi: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.busyOrderId = '';
+            const wrapAfter = document.getElementById('admin-orders-list');
+            if (wrapAfter) wrapAfter.innerHTML = renderOrdersListHtml();
           }
-          toast(`Revisi minor diperbarui menjadi ${next}/${maxRev}.`);
-          const wrap = document.getElementById('admin-orders-list');
-          if (wrap) wrap.innerHTML = renderOrdersListHtml();
         },
-        addLog(orderId) {
+        async addLog(orderId) {
           const text = prompt('Masukkan catatan progres untuk klien:');
           if (!text || !text.trim()) return;
           const o = state.orders.find(x => x.id === orderId);
-          if (!o) return;
-          o.logs = Array.isArray(o.logs) ? o.logs : [];
-          o.logs.push({ time: nowShortLabel(), text: text.trim() });
-          if (!saveState()) {
-            o.logs.pop();
-            return toast('Gagal menyimpan catatan progres.', 'error');
-          }
-          toast('Catatan progres ditambahkan.');
+          if (!o || !sb) return;
+          const nextLogs = [...(Array.isArray(o.logs) ? o.logs : []), { time: nowShortLabel(), text: text.trim() }];
+
+          ui.busyOrderId = orderId;
           render();
-        },
-        deleteOrder(orderId) {
-          if (!confirm(`Hapus pesanan ${orderId}?`)) return;
-          const prev = state.orders;
-          state.orders = state.orders.filter(x => x.id !== orderId);
-          if (!saveState()) {
-            state.orders = prev;
-            return toast('Gagal menghapus pesanan.', 'error');
+          try {
+            const { data, error } = await sb
+              .from('orders')
+              .update({ logs: nextLogs })
+              .eq('id', orderId)
+              .select()
+              .single();
+            if (error) throw error;
+            const mapped = mapOrder(data);
+            if (mapped) {
+              const idx = state.orders.findIndex(x => x.id === orderId);
+              if (idx >= 0) state.orders[idx] = mapped;
+            }
+            toast('Catatan progres ditambahkan.');
+          } catch (err) {
+            console.error('addLog gagal:', err);
+            toast(`Gagal menyimpan catatan: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.busyOrderId = '';
+            render();
           }
-          toast(`Pesanan ${orderId} dihapus.`);
-          render();
         },
-        saveRates(e) {
+        async deleteOrder(orderId) {
+          const o = state.orders.find(x => x.id === orderId);
+          if (!o || !sb) return;
+          if (!confirm(`Hapus pesanan ${orderId} dari database Supabase?`)) return;
+
+          ui.busyOrderId = orderId;
+          render();
+          try {
+            const { error } = await sb.from('orders').delete().eq('id', orderId);
+            if (error) throw error;
+
+            const fmtPath = o.formatFile?.path || extractStoragePathFromUrl(o.formatFile?.url, FORMAT_BUCKET);
+            if (fmtPath) {
+              sb.storage.from(FORMAT_BUCKET).remove([fmtPath]).catch(() => {});
+            }
+
+            state.orders = state.orders.filter(x => x.id !== orderId);
+            toast(`Pesanan ${orderId} dihapus.`);
+          } catch (err) {
+            console.error('deleteOrder gagal:', err);
+            toast(`Gagal menghapus pesanan: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.busyOrderId = '';
+            render();
+          }
+        },
+        async saveRates(e) {
           e.preventDefault();
-          const prev = { ...state.rates };
+          if (ui.savingRates || !sb) return;
+
           const fd = new FormData(e.target);
+          const nextRates = { ...state.rates };
           for (const [k, v] of fd.entries()) {
-            state.rates[k] = Math.max(0, Number(v) || 0);
+            nextRates[k] = Math.max(0, Number(v) || 0);
           }
-          state.rates.ratesVersion = 4;
-          if (!saveState()) {
-            state.rates = prev;
-            return toast('Gagal menyimpan tarif (storage penuh).', 'error');
-          }
-          toast('Tarif layanan berhasil disimpan!');
+          nextRates.ratesVersion = 4;
+
+          ui.savingRates = true;
           render();
+          try {
+            await persistAppSettings(state.settings, nextRates);
+            state.rates = nextRates;
+            toast('Tarif layanan berhasil disimpan ke Supabase!');
+          } catch (err) {
+            console.error('saveRates gagal:', err);
+            toast(`Gagal menyimpan tarif: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.savingRates = false;
+            render();
+          }
         },
-        saveSettings(e) {
+        async saveSettings(e) {
           e.preventDefault();
-          const prev = { ...state.settings };
+          if (ui.savingSettings || !sb) return;
+
           const fd = new FormData(e.target);
           const wa = normalizeWa(String(fd.get('whatsapp') || DEFAULT_WA).trim());
           if (wa.length < 10 || wa.length > 15) {
             return toast('Nomor WhatsApp admin tidak valid.', 'warning');
           }
-          state.settings.studioName = String(fd.get('studioName') || 'ZeroRev').trim();
-          state.settings.whatsapp = wa;
-          state.settings.danaMerchant = String(fd.get('danaMerchant') || '').trim();
-          state.settings.danaNmid = String(fd.get('danaNmid') || '').trim();
-          state.settings.briMerchant = String(fd.get('briMerchant') || '').trim();
-          state.settings.briNmid = String(fd.get('briNmid') || '').trim();
-          state.settings.maxRevisions = Math.max(0, parseInt(fd.get('maxRevisions'), 10) || 4);
-          state.settings.mdrPercent = Math.max(0, Number(fd.get('mdrPercent')) || 0);
-          if (!saveState()) {
-            state.settings = prev;
-            return toast('Gagal menyimpan pengaturan (storage penuh).', 'error');
-          }
-          const newPin = String(fd.get('newPin') || '').trim();
-          if (newPin) {
-            if (newPin.length < 4) return toast('Pengaturan tersimpan, tapi PIN baru minimal 4 digit.', 'warning');
-            try { localStorage.setItem(ADMIN_PIN_KEY, newPin); } catch {}
-          }
-          toast('Pengaturan berhasil disimpan!');
+
+          const nextSettings = {
+            ...state.settings,
+            studioName: String(fd.get('studioName') || 'ZeroRev').trim(),
+            whatsapp: wa,
+            danaMerchant: String(fd.get('danaMerchant') || '').trim(),
+            danaNmid: String(fd.get('danaNmid') || '').trim(),
+            briMerchant: String(fd.get('briMerchant') || '').trim(),
+            briNmid: String(fd.get('briNmid') || '').trim(),
+            maxRevisions: Math.max(0, parseInt(fd.get('maxRevisions'), 10) || 4),
+            mdrPercent: Math.max(0, Number(fd.get('mdrPercent')) || 0)
+          };
+
+          ui.savingSettings = true;
           render();
+          try {
+            await persistAppSettings(nextSettings, state.rates);
+            state.settings = nextSettings;
+            toast('Pengaturan berhasil disimpan ke Supabase!');
+          } catch (err) {
+            console.error('saveSettings gagal:', err);
+            toast(`Gagal menyimpan pengaturan: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.savingSettings = false;
+            render();
+          }
         },
-        uploadQris(input, field) {
+        async uploadQris(input, field) {
           const file = input.files && input.files[0];
-          if (!file) return;
-          const allowed = ['image/png', 'image/jpeg', 'image/webp'];
-          if (!allowed.includes(file.type)) {
+          if (!file || !sb) return;
+
+          if (!ALLOWED_QRIS_MIME.has(file.type)) {
             input.value = '';
             return toast('Format QRIS harus PNG, JPG, atau WebP.', 'error');
           }
-          if (file.size > 1 * 1024 * 1024) {
+          if (file.size > MAX_QRIS_BYTES) {
             input.value = '';
-            return toast('Ukuran gambar QRIS maksimal 1 MB agar penyimpanan browser tidak penuh.', 'warning');
+            return toast('Ukuran gambar QRIS maksimal 2 MB.', 'warning');
           }
-          const reader = new FileReader();
-          reader.onerror = () => {
-            input.value = '';
-            toast('Gagal membaca file gambar QRIS.', 'error');
-          };
-          reader.onload = () => {
-            if (typeof reader.result !== 'string') return;
-            const prev = state.settings[field];
-            state.settings[field] = reader.result;
-            if (!saveState()) {
-              state.settings[field] = prev;
-              input.value = '';
-              return toast('Gagal menyimpan gambar QRIS: penyimpanan browser penuh.', 'error');
-            }
-            toast('Gambar QRIS berhasil diunggah!');
-            render();
-          };
-          reader.readAsDataURL(file);
-        },
-        removeQris(field) {
-          if (!confirm('Hapus gambar QRIS ini?')) return;
-          const prev = state.settings[field];
-          state.settings[field] = '';
-          if (!saveState()) {
-            state.settings[field] = prev;
-            return toast('Gagal menghapus gambar QRIS.', 'error');
-          }
-          toast('Gambar QRIS dihapus.');
+
+          const extMap = { 'image/png': 'png', 'image/jpeg': 'jpg', 'image/webp': 'webp' };
+          const ext = extMap[file.type] || 'png';
+          const prefix = field === 'briQrisImage' ? 'bri-qris' : 'dana-qris';
+          const storagePath = `${prefix}-${Date.now()}.${ext}`;
+          const oldPath = extractStoragePathFromUrl(state.settings[field], QRIS_BUCKET);
+
+          ui.uploadingQris = field;
           render();
+          try {
+            const { error: uploadErr } = await sb.storage
+              .from(QRIS_BUCKET)
+              .upload(storagePath, file, { contentType: file.type, upsert: true });
+            if (uploadErr) throw uploadErr;
+
+            const { data: pubData } = sb.storage.from(QRIS_BUCKET).getPublicUrl(storagePath);
+            const publicUrl = pubData?.publicUrl || '';
+            if (!publicUrl) throw new Error('Gagal mendapatkan URL publik QRIS.');
+
+            const nextSettings = { ...state.settings, [field]: publicUrl };
+            await persistAppSettings(nextSettings, state.rates);
+            state.settings = nextSettings;
+
+            if (oldPath && oldPath !== storagePath) {
+              sb.storage.from(QRIS_BUCKET).remove([oldPath]).catch(() => {});
+            }
+
+            toast('Gambar QRIS berhasil diunggah ke Supabase Storage!');
+          } catch (err) {
+            console.error('uploadQris gagal:', err);
+            toast(`Gagal mengunggah QRIS: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.uploadingQris = '';
+            render();
+          }
+        },
+        async removeQris(field) {
+          if (!sb || !confirm('Hapus gambar QRIS ini?')) return;
+          const oldPath = extractStoragePathFromUrl(state.settings[field], QRIS_BUCKET);
+          const nextSettings = { ...state.settings, [field]: '' };
+
+          ui.uploadingQris = field;
+          render();
+          try {
+            await persistAppSettings(nextSettings, state.rates);
+            state.settings = nextSettings;
+            if (oldPath) {
+              sb.storage.from(QRIS_BUCKET).remove([oldPath]).catch(() => {});
+            }
+            toast('Gambar QRIS dihapus.');
+          } catch (err) {
+            console.error('removeQris gagal:', err);
+            toast(`Gagal menghapus QRIS: ${err.message || 'kesalahan server'}`, 'error');
+          } finally {
+            ui.uploadingQris = '';
+            render();
+          }
         },
         exportBackup() {
           const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
@@ -897,39 +1202,50 @@
           a.click();
           setTimeout(() => URL.revokeObjectURL(a.href), 1000);
           toast('File backup JSON berhasil diunduh.');
-        },
-        importBackup(input) {
-          const file = input.files && input.files[0];
-          if (!file) return;
-          const reader = new FileReader();
-          reader.onload = () => {
-            try {
-              const parsed = JSON.parse(String(reader.result || ''));
-              if (!parsed || !Array.isArray(parsed.orders)) throw new Error('FORMAT');
-              const def = getDefaultState();
-              const prev = state;
-              state = {
-                settings: { ...def.settings, ...(parsed.settings || {}) },
-                rates: { ...def.rates, ...(parsed.rates || {}) },
-                orders: parsed.orders
-              };
-              if (!saveState()) {
-                state = prev;
-                return toast('Gagal memulihkan backup: ukuran data melebihi batas browser.', 'error');
-              }
-              toast(`Backup dipulihkan (${state.orders.length} pesanan).`);
-              render();
-            } catch {
-              toast('File JSON backup tidak valid.', 'error');
-            } finally {
-              input.value = '';
-            }
-          };
-          reader.readAsText(file);
         }
       };
 
-      render();
+      async function init() {
+        render();
+        if (!sb) {
+          ui.authReady = true;
+          toast('Library Supabase gagal dimuat. Cek koneksi internet kamu.', 'error');
+          render();
+          return;
+        }
+
+        try {
+          const { data: { session } } = await sb.auth.getSession();
+          if (session?.user && isAdminUser(session.user)) {
+            ui.user = session.user;
+            ui.authReady = true;
+            await loadAllData();
+          } else {
+            if (session?.user) {
+              await sb.auth.signOut().catch(() => {});
+            }
+            ui.user = null;
+            ui.authReady = true;
+            render();
+          }
+        } catch (err) {
+          console.error('Gagal memeriksa sesi:', err);
+          ui.authReady = true;
+          render();
+        }
+
+        sb.auth.onAuthStateChange((event, session) => {
+          if (event === 'SIGNED_OUT') {
+            ui.user = null;
+            state = getDefaultState();
+            render();
+          } else if (event === 'TOKEN_REFRESHED' && session?.user && isAdminUser(session.user)) {
+            ui.user = session.user;
+          }
+        });
+      }
+
+      init();
     })();
   </script>
 </body>
