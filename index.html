@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>RapiDok Studio — Portal Klien</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'] }
+        }
+      }
+    };
+  </script>
+  <style>
+    body { font-family: 'Plus Jakarta Sans', system-ui, sans-serif; background: #F8FAFC; color: #0F172A; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="h-16 flex items-center justify-between gap-3">
+        <button onclick="clientApp.setTab('home')" class="flex items-center gap-2.5 text-left">
+          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+              <polyline points="14 2 14 8 20 8"/>
+              <path d="M9 15l2 2 4-4"/>
+            </svg>
+          </div>
+          <div class="leading-tight">
+            <div id="brand-name" class="font-extrabold text-sm sm:text-base text-slate-900">RapiDok Studio</div>
+            <div class="text-[11px] text-slate-500 hidden sm:block">Portal Klien • Makalah, Laprak, TB, Logbook &amp; PPT</div>
+          </div>
+        </button>
+        <span class="px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200">QRIS DANA Bisnis &amp; BRI</span>
+      </div>
+      <nav id="client-nav" class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar"></nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
+    <div id="client-view" class="fade-in"></div>
+  </main>
+
+  <footer class="border-t border-slate-200 bg-white py-5 mt-auto">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div><strong id="footer-brand" class="text-slate-800">RapiDok Studio</strong> — Portal khusus klien.</div>
+      <div>Pembayaran resmi: QRIS DANA Bisnis &amp; BRI</div>
+    </div>
+  </footer>
+
+  <div id="toast-root" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2"></div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'rapidok_studio_s14_v1';
+      const STAGES = [
+        'Antre / Menunggu DP',
+        'Dikerjakan',
+        'Preview PDF (Watermark)',
+        'Revisi Minor / Menunggu Pelunasan',
+        'Selesai & File Terkirim'
+      ];
+      const SERVICE_META = {
+        makalah: { key: 'makalah', name: 'Makalah & Resume', unitLabel: 'Halaman', minQty: 3, maxQty: 60, defaultQty: 12, estimate: '1–2 hari', badge: '' },
+        laprak:  { key: 'laprak',  name: 'Laporan Praktikum (Laprak)', unitLabel: 'Modul', minQty: 1, maxQty: 12, defaultQty: 1, estimate: '1–2 hari', badge: 'Populer Sem. 1–4' },
+        tb:      { key: 'tb',      name: 'Laporan Tugas Besar (TB)', unitLabel: 'Halaman', minQty: 10, maxQty: 100, defaultQty: 30, estimate: '2–4 hari', badge: 'Bisa Patungan Kelompok' },
+        logbook: { key: 'logbook', name: 'Logbook', unitLabel: 'Lembar / Pertemuan', minQty: 5, maxQty: 40, defaultQty: 10, estimate: '1–2 hari', badge: '' },
+        ppt:     { key: 'ppt',     name: 'PPT Presentasi Kelompok', unitLabel: 'Slide', minQty: 8, maxQty: 30, defaultQty: 12, estimate: '1–2 hari', badge: 'Siap Tampil Kelas' }
+      };
+
+      function defaultState() {
+        return {
+          settings: {
+            studioName: 'RapiDok Studio',
+            whatsapp: '6281234567890',
+            mdrPercent: 0.7,
+            maxRevisions: 4,
+            danaMerchant: 'DANA Bisnis — RapiDok Studio',
+            danaNmid: 'ID-DANA-BIZ (Ganti di Admin)',
+            danaQrisImage: '',
+            briMerchant: 'BRI QRIS — RapiDok Studio',
+            briNmid: 'ID-BRI-QRIS (Ganti di Admin)',
+            briQrisImage: ''
+          },
+          rates: {
+            makalahBase: 10000, makalahPerUnit: 1500,
+            laprakBase: 0, laprakPerUnit: 25000,
+            tbBase: 50000, tbPerUnit: 1500,
+            logbookMin: 15000, logbookPerUnit: 3000,
+            pptBase: 0, pptPerUnit: 3000,
+            paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
+            addonMendeleyPer10: 15000, addonExcelFlat: 20000,
+            addonBaganPerItem: 12000, addonEquationFlat: 15000,
+            addonBundelLogbook: 15000, expressPercent: 50
+          },
+          orders: []
+        };
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && parsed.settings && parsed.rates && Array.isArray(parsed.orders)) return parsed;
+          }
+        } catch {}
+        const def = defaultState();
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(def));
+        return def;
+      }
+
+      let state = loadState();
+      let ui = {
+        tab: 'home', // home | calc | track | qris
+        qrisChannel: 'dana', // dana | bri
+        qrisPayMode: 'dp',
+        qrisOrderId: state.orders[0]?.id || '',
+        trackQuery: state.orders[0]?.id || '',
+        calc: {
+          serviceKey: 'laprak', paperSize: 'A4', pptRatio: '16:9 Widescreen', qty: 1,
+          addonMendeley: false, mendeleyRefs: 10, addonExcel: false,
+          addonBagan: false, baganCount: 1, addonEquation: false,
+          addonBundelLogbook: false, express: false,
+          clientName: '', clientWa: '', title: '', driveLink: '', guideReady: false
+        }
+      };
+
+      const rp = (n) => 'Rp ' + Math.round(Number(n) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;' }[c]));
+      const save = () => localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      function toast(msg) {
+        const el = document.createElement('div');
+        el.className = 'px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold shadow-lg';
+        el.textContent = msg;
+        document.getElementById('toast-root').appendChild(el);
+        setTimeout(() => el.remove(), 2600);
+      }
+
+      function computeCalc() {
+        const c = ui.calc, r = state.rates, m = SERVICE_META[c.serviceKey];
+        const qty = Math.max(m.minQty, Math.min(m.maxQty, parseInt(c.qty, 10) || m.defaultQty));
+        let base = 0;
+        if (c.serviceKey === 'makalah') base = r.makalahBase + qty * r.makalahPerUnit;
+        if (c.serviceKey === 'laprak')  base = r.laprakBase + qty * r.laprakPerUnit;
+        if (c.serviceKey === 'tb')      base = r.tbBase + qty * r.tbPerUnit;
+        if (c.serviceKey === 'logbook') base = Math.max(r.logbookMin, qty * r.logbookPerUnit);
+        if (c.serviceKey === 'ppt')     base = r.pptBase + qty * r.pptPerUnit;
+
+        const paperFee = (c.serviceKey === 'ppt' && c.paperSize === 'Tanpa Cetak') ? 0
+          : (c.paperSize === 'A5' ? r.paperA5Fee : c.paperSize === 'Folio / F4' ? r.paperF4Fee : r.paperA4Fee);
+        let sub = base + paperFee;
+        const addons = [];
+        if (c.serviceKey === 'tb' && c.addonBundelLogbook) { sub += r.addonBundelLogbook; addons.push('Bundel Logbook'); }
+        if (c.addonMendeley) { const packs = Math.max(1, Math.ceil((parseInt(c.mendeleyRefs,10)||10)/10)); sub += packs * r.addonMendeleyPer10; addons.push(`Mendeley (${packs*10} ref)`); }
+        if (c.addonExcel) { sub += r.addonExcelFlat; addons.push('Excel'); }
+        if (c.addonBagan) { const b = Math.max(1, parseInt(c.baganCount,10)||1); sub += b * r.addonBaganPerItem; addons.push(`Bagan (${b}x)`); }
+        if (c.addonEquation) { sub += r.addonEquationFlat; addons.push('Equation'); }
+        const expressFee = c.express ? Math.round(sub * (r.expressPercent / 100)) : 0;
+        const total = sub + expressFee;
+        const dp = Math.round(total * 0.5);
+        return { m, qty, paperFee, addons, expressFee, total, dp, finalAmount: total - dp };
+      }
+
+      function renderNav() {
+        const tabs = [
+          ['home', 'Beranda & Syarat'],
+          ['calc', 'Kalkulator & Form Order'],
+          ['track', 'Tracking Order'],
+          ['qris', 'Pembayaran QRIS']
+        ];
+        document.getElementById('client-nav').innerHTML = tabs.map(([k, l]) =>
+          `<button onclick="clientApp.setTab('${k}')" class="whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${ui.tab === k ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-100'}">${l}</button>`
+        ).join('');
+      }
+
+      function renderHome(el) {
+        const r = state.rates;
+        const faqs = [
+          ['Wajib kirim draf mentah & panduan format?', 'Ya, agar hasil layout sesuai margin, font, dan aturan dosen/aslab.'],
+          ['Berapa batas revisi minor?', `Maksimal ${state.settings.maxRevisions || 4}x revisi minor gratis sesuai panduan awal.`],
+          ['Bagaimana alur DP 50% & preview?', 'Mulai dikerjakan setelah DP 50% terverifikasi. File asli dikirim setelah pelunasan 50%.']
+        ];
+        el.innerHTML = `
+          <div class="space-y-8">
+            <section class="bg-white rounded-3xl border border-slate-200 p-6 sm:p-10 shadow-sm">
+              <span class="inline-flex px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 mb-3">Semester 1–4 • Bisa Patungan Kelompok</span>
+              <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900">Rapikan Makalah, Laprak, TB, Logbook &amp; PPT Kelompok</h1>
+              <p class="text-sm sm:text-base text-slate-600 mt-3 max-w-2xl">Berbasis draf asli dan panduan format kampus. Pembayaran via QRIS DANA Bisnis &amp; BRI.</p>
+              <div class="flex flex-wrap gap-3 mt-6">
+                <button onclick="clientApp.setTab('calc')" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Hitung Harga &amp; Order</button>
+                <button onclick="clientApp.setTab('track')" class="px-5 py-3 rounded-xl bg-white border border-slate-200 text-slate-800 text-sm font-bold">Lacak Order</button>
+              </div>
+            </section>
+
+            <section class="grid grid-cols-1 md:grid-cols-3 gap-4">
+              ${Object.values(SERVICE_META).map(m => `
+                <div class="bg-white rounded-2xl border border-slate-200 p-5 flex flex-col justify-between">
+                  <div>
+                    <div class="text-xs font-bold text-indigo-600">${esc(m.estimate)} ${m.badge ? '• ' + esc(m.badge) : ''}</div>
+                    <h2 class="text-base font-extrabold text-slate-900 mt-1">${esc(m.name)}</h2>
+                    <p class="text-xs text-slate-500 mt-1.5">Satuan: ${esc(m.unitLabel)} (min. ${m.minQty})</p>
+                  </div>
+                  <button onclick="clientApp.pickService('${m.key}')" class="mt-4 w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">Pilih Paket</button>
+                </div>
+              `).join('')}
+            </section>
+
+            <section class="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <h2 class="text-lg font-extrabold text-slate-900">Syarat Layanan &amp; FAQ</h2>
+              ${faqs.map(([q,a]) => `<div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200"><div class="text-sm font-bold text-slate-900">${esc(q)}</div><div class="text-xs text-slate-600 mt-1">${esc(a)}</div></div>`).join('')}
+            </section>
+          </div>
+        `;
+      }
+
+      function renderCalc(el) {
+        const c = ui.calc, res = computeCalc();
+        el.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+            <div class="lg:col-span-2 bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h1 class="text-xl font-extrabold text-slate-900">Kalkulator &amp; Form Order</h1>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                ${Object.values(SERVICE_META).map(m => `
+                  <button type="button" onclick="clientApp.setCalc('serviceKey','${m.key}')" class="p-3 rounded-xl border-2 text-left text-xs font-bold ${c.serviceKey===m.key?'border-indigo-600 bg-indigo-50 text-indigo-700':'border-slate-200'}">${esc(m.name)}</button>
+                `).join('')}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">Jumlah (${esc(res.m.unitLabel)})</label><input type="number" min="${res.m.minQty}" max="${res.m.maxQty}" value="${res.qty}" oninput="clientApp.setCalc('qty',this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold" /></div>
+                <div><label class="block text-xs font-bold text-slate-600 mb-1">Ukuran Kertas</label><select onchange="clientApp.setCalc('paperSize',this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 font-bold">${['A4','A5','Folio / F4'].map(p=>`<option ${c.paperSize===p?'selected':''}>${p}</option>`).join('')}</select></div>
+              </div>
+              <div class="flex flex-wrap gap-4 text-xs font-bold text-slate-700">
+                <label class="flex items-center gap-2"><input type="checkbox" ${c.addonMendeley?'checked':''} onchange="clientApp.setCalc('addonMendeley',this.checked)"/>Mendeley</label>
+                <label class="flex items-center gap-2"><input type="checkbox" ${c.addonExcel?'checked':''} onchange="clientApp.setCalc('addonExcel',this.checked)"/>Excel</label>
+                <label class="flex items-center gap-2"><input type="checkbox" ${c.addonEquation?'checked':''} onchange="clientApp.setCalc('addonEquation',this.checked)"/>Equation</label>
+                <label class="flex items-center gap-2"><input type="checkbox" ${c.express?'checked':''} onchange="clientApp.setCalc('express',this.checked)"/>Express (+${state.rates.expressPercent}%)</label>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <input type="text" value="${esc(c.clientName)}" oninput="c.clientName=this.value" placeholder="Nama Pemesan / Kelompok *" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+                <input type="text" value="${esc(c.clientWa)}" oninput="c.clientWa=this.value" placeholder="No. WhatsApp *" class="px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+              </div>
+              <input type="text" value="${esc(c.title)}" oninput="c.title=this.value" placeholder="Judul / Mata Kuliah *" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold" />
+              <textarea rows="2" oninput="c.driveLink=this.value" placeholder="Link Drive / catatan margin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm">${esc(c.driveLink)}</textarea>
+              <label class="flex items-center gap-2 text-xs font-semibold text-amber-900 bg-amber-50 p-3 rounded-xl border border-amber-200">
+                <input type="checkbox" ${c.guideReady?'checked':''} onchange="c.guideReady=this.checked" />Draf mentah &amp; panduan format sudah siap *
+              </label>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-3">
+              <div class="text-sm font-extrabold text-slate-900">Ringkasan Biaya</div>
+              <div class="text-2xl font-extrabold tabular-nums">${rp(res.total)}</div>
+              <div class="text-xs text-indigo-700 font-bold">DP 50%: ${rp(res.dp)} • Sisa: ${rp(res.finalAmount)}</div>
+              <button onclick="clientApp.createOrder()" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold">Buat Order &amp; Bayar QRIS</button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderTrack(el) {
+        const q = (ui.trackQuery || '').trim().toLowerCase();
+        const o = state.orders.find(x => x.id.toLowerCase() === q || x.clientName.toLowerCase().includes(q));
+        el.innerHTML = `
+          <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+            <h1 class="text-xl font-extrabold text-slate-900">Tracking Order</h1>
+            <div class="flex gap-2">
+              <input id="trk-inp" value="${esc(ui.trackQuery)}" placeholder="Masukkan kode RDK-..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-bold" />
+              <button onclick="ui.trackQuery=document.getElementById('trk-inp').value;clientApp.render()" class="px-5 py-2.5 rounded-xl bg-indigo-600 text-white text-sm font-bold">Cari</button>
+            </div>
+            ${o ? `
+              <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+                <div class="font-extrabold text-indigo-600">${esc(o.id)} — ${esc(o.clientName)}</div>
+                <div class="text-sm font-bold">${esc(o.title)} (${esc(o.paperSize)})</div>
+                <div class="text-xs font-bold text-slate-700">Tahap: ${esc(o.stage)} • Total: ${rp(o.total)}</div>
+              </div>
+            ` : `<div class="text-sm text-slate-500">Order belum ditemukan.</div>`}
+          </div>
+        `;
+      }
+
+      function renderQris(el) {
+        const s = state.settings;
+        const isDana = ui.qrisChannel === 'dana';
+        const img = isDana ? s.danaQrisImage : s.briQrisImage;
+        const merchant = isDana ? s.danaMerchant : s.briMerchant;
+        const nmid = isDana ? s.danaNmid : s.briNmid;
+        const order = state.orders.find(o => o.id === ui.qrisOrderId) || state.orders[0];
+        const amt = order ? (order.dpStatus !== 'verified' ? order.dpAmount : order.finalAmount) : 0;
+
+        el.innerHTML = `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              <h1 class="text-xl font-extrabold text-slate-900">Pembayaran QRIS</h1>
+              <div class="grid grid-cols-2 gap-2">
+                <button onclick="ui.qrisChannel='dana';clientApp.render()" class="p-3 rounded-xl border-2 text-xs font-extrabold ${isDana?'border-sky-600 bg-sky-50 text-sky-800':'border-slate-200'}">QRIS DANA Bisnis</button>
+                <button onclick="ui.qrisChannel='bri';clientApp.render()" class="p-3 rounded-xl border-2 text-xs font-extrabold ${!isDana?'border-blue-700 bg-blue-50 text-blue-900':'border-slate-200'}">QRIS BRI</button>
+              </div>
+              <div class="p-5 rounded-2xl bg-slate-50 border border-slate-200 text-center space-y-2">
+                <div class="text-xs font-extrabold text-slate-700">${esc(merchant)}</div>
+                ${img ? `<img src="${img}" alt="QRIS" class="w-52 h-52 object-contain mx-auto bg-white p-2 rounded-xl border" />` : `<div class="w-52 h-52 mx-auto rounded-xl border-2 border-dashed border-slate-300 bg-white flex items-center justify-center text-xs font-bold text-slate-500 p-4">Upload QRIS ${isDana?'DANA Bisnis':'BRI'} di Portal Admin</div>`}
+                <div class="text-[11px] text-slate-500">NMID: ${esc(nmid)}</div>
+              </div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-6 space-y-4">
+              ${order ? `
+                <div class="text-sm font-extrabold text-indigo-600">${esc(order.id)} — ${esc(order.clientName)}</div>
+                <div class="text-2xl font-extrabold tabular-nums">${rp(amt)}</div>
+                <button onclick="clientApp.confirmPay('${order.id}',${amt})" class="w-full py-3 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-bold">Saya Sudah Transfer (${isDana?'DANA Bisnis':'BRI'})</button>
+              ` : `<div class="text-sm text-slate-500">Buat order dulu di tab Kalkulator &amp; Form Order.</div>`}
+            </div>
+          </div>
+        `;
+      }
+
+      window.clientApp = {
+        render() {
+          state = loadState();
+          document.getElementById('brand-name').textContent = state.settings.studioName;
+          document.getElementById('footer-brand').textContent = state.settings.studioName;
+          renderNav();
+          const el = document.getElementById('client-view');
+          if (ui.tab === 'home') renderHome(el);
+          if (ui.tab === 'calc') renderCalc(el);
+          if (ui.tab === 'track') renderTrack(el);
+          if (ui.tab === 'qris') renderQris(el);
+        },
+        setTab(t) { ui.tab = t; this.render(); window.scrollTo({ top: 0, behavior: 'instant' }); },
+        pickService(k) { ui.calc.serviceKey = k; ui.calc.qty = SERVICE_META[k].defaultQty; this.setTab('calc'); },
+        setCalc(k, v) { ui.calc[k] = k==='qty' ? (parseInt(v,10)||1) : v; this.render(); },
+        createOrder() {
+          const c = ui.calc;
+          if (!c.clientName.trim() || !c.clientWa.trim() || !c.title.trim() || !c.guideReady) {
+            return toast('Lengkapi data wajib & centang kesiapan draf.');
+          }
+          const res = computeCalc();
+          const id = 'RDK-' + (2601 + state.orders.length);
+          state.orders.unshift({
+            id, createdAt: new Date().toISOString().slice(0,10),
+            clientName: c.clientName.trim(), clientWa: c.clientWa.trim(), title: c.title.trim(),
+            serviceName: res.m.name, paperSize: c.paperSize, total: res.total,
+            dpAmount: res.dp, finalAmount: res.finalAmount, dpStatus: 'unpaid', finalStatus: 'unpaid',
+            mdrAmount: 0, stage: STAGES[0], channel: ui.qrisChannel
+          });
+          save();
+          ui.qrisOrderId = id;
+          ui.trackQuery = id;
+          toast(`Order ${id} dibuat.`);
+          this.setTab('qris');
+        },
+        confirmPay(id, amt) {
+          const o = state.orders.find(x => x.id === id);
+          if (!o) return;
+          if (o.dpStatus !== 'verified') o.dpStatus = 'pending_verify';
+          else o.finalStatus = 'pending_verify';
+          o.channel = ui.qrisChannel;
+          save();
+          toast(`Konfirmasi ${rp(amt)} dikirim ke Admin.`);
+          this.render();
+        }
+      };
+      clientApp.render();
+    })();
+  </script>
+</body>
+</html>
