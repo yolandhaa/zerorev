@@ -51,7 +51,6 @@
       background-color: #020617;
       color: #F1F5F9;
     }
-    /* Pengaman agar ikon SVG tidak pernah membesar penuh layar jika CDN Tailwind terlambat dimuat */
     svg { max-width: 100%; max-height: 100%; }
     .w-3\.5 { width: 0.875rem; height: 0.875rem; }
     .w-4 { width: 1rem; height: 1rem; }
@@ -96,7 +95,8 @@
         { key: 'Dikerjakan', short: 'Dikerjakan' },
         { key: 'Preview PDF (Watermark)', short: 'Preview PDF' },
         { key: 'Revisi Minor / Menunggu Pelunasan', short: 'Revisi / Sisa' },
-        { key: 'Selesai & File Terkirim', short: 'Selesai' }
+        { key: 'Selesai & File Terkirim', short: 'Selesai' },
+        { key: 'Dibatalkan', short: 'Dibatalkan' }
       ];
 
       function getDefaultState() {
@@ -188,10 +188,67 @@
 
       const formatRp = (num) => 'Rp ' + Math.round(Number(num) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       const esc = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
+      const todayISO = () => {
+        const d = new Date();
+        return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      };
       const nowShortLabel = () => {
         const d = new Date();
         return `${d.getDate()} ${d.toLocaleDateString('id-ID', { month: 'short' })}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       };
+
+      function normalizeWa(num) {
+        let d = String(num || '').replace(/\D/g, '');
+        if (d.startsWith('0')) d = '62' + d.slice(1);
+        else if (d.startsWith('8')) d = '62' + d;
+        return d;
+      }
+
+      function safeHref(url) {
+        const s = String(url || '').trim();
+        return (s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function safeImageSrc(src) {
+        const s = String(src || '').trim();
+        return (s.startsWith('data:image/') || s.startsWith('https://') || s.startsWith('http://')) ? s : '';
+      }
+
+      function safeFormatDataUrl(url) {
+        const s = String(url || '').trim();
+        return /^data:(application\/pdf|application\/msword|application\/vnd\.openxmlformats-officedocument\.wordprocessingml\.document|image\/(jpeg|jpg|png|webp));base64,/i.test(s) ? s : '';
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes) || 0;
+        if (b < 1024) return `${b} B`;
+        if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
+        return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function formatDeadline(val) {
+        if (!val) return '-';
+        try {
+          const [datePart, timePart] = String(val).replace('T', ' ').split(' ');
+          const [y, m, d] = datePart.split('-').map(Number);
+          const dateStr = new Date(y, m - 1, d).toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+          return timePart ? `${dateStr}, ${timePart.slice(0, 5)} WIB` : dateStr;
+        } catch { return String(val); }
+      }
+
+      function isExpressOrder(o) {
+        return (Number(o.expressFee) || 0) > 0 || String(o.addonsSummary || '').toLowerCase().includes('express');
+      }
+
+      function getDeadlineMeta(val) {
+        if (!val) return { text: '-', cls: 'text-slate-500 dark:text-slate-400', tag: '', ts: Infinity };
+        const ts = new Date(val).getTime();
+        if (isNaN(ts)) return { text: String(val), cls: 'text-slate-500 dark:text-slate-400', tag: '', ts: Infinity };
+        const diffHours = (ts - Date.now()) / (1000 * 60 * 60);
+        if (diffHours < 0) return { text: formatDeadline(val), cls: 'text-rose-600 dark:text-rose-400', tag: 'Lewat Deadline', ts };
+        if (diffHours <= 24) return { text: formatDeadline(val), cls: 'text-amber-600 dark:text-amber-400', tag: 'H-1 / <24 Jam', ts };
+        return { text: formatDeadline(val), cls: 'text-slate-500 dark:text-slate-400', tag: '', ts };
+      }
 
       function toast(message, type = 'success') {
         const root = document.getElementById('toast-root');
@@ -212,10 +269,24 @@
         theme: getTheme(),
         tab: 'orders',
         search: '',
-        filterStage: 'ALL'
+        filterStage: 'ALL',
+        sortBy: 'newest'
       };
 
       applyTheme(ui.theme);
+
+      window.addEventListener('storage', (e) => {
+        if (e.key === THEME_KEY) {
+          ui.theme = getTheme();
+          applyTheme(ui.theme);
+          if (ui.tab !== 'rates' && ui.tab !== 'qris') render();
+        } else if (e.key === STORAGE_KEY) {
+          state = loadState();
+          if (isAuthed() && ui.tab === 'orders' && document.activeElement?.id !== 'admin-search-input') {
+            render();
+          }
+        }
+      });
 
       function renderLogin() {
         const isDark = ui.theme === 'dark';
@@ -236,7 +307,7 @@
                 <p class="text-xs text-slate-500 dark:text-slate-400">Masukkan PIN admin untuk mengelola pesanan, tarif, dan QRIS.</p>
               </div>
               <form onsubmit="admin.login(event)" class="space-y-3">
-                <input id="pin-input" type="password" inputmode="numeric" required placeholder="Masukkan PIN (default: 1234)" class="w-full text-center tracking-widest px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <input id="pin-input" type="password" inputmode="numeric" required placeholder="Masukkan PIN admin" class="w-full text-center tracking-widest px-4 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-base font-extrabold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 <button type="submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition">
                   Masuk Dashboard
                 </button>
@@ -251,6 +322,7 @@
 
       function renderDashboard() {
         const isDark = ui.theme === 'dark';
+        const activeOrders = state.orders.filter(o => o.stage !== 'Dibatalkan');
         const totalOrders = state.orders.length;
         const verifiedRevenue = state.orders.reduce((sum, o) => {
           let s = 0;
@@ -258,7 +330,14 @@
           if (o.finalStatus === 'verified') s += Number(o.finalAmount) || 0;
           return sum + s;
         }, 0);
-        const pendingVerify = state.orders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify').length;
+        const outstanding = activeOrders.reduce((sum, o) => {
+          let s = 0;
+          if (o.dpStatus !== 'verified') s += Number(o.dpAmount) || 0;
+          if (o.finalStatus !== 'verified') s += Number(o.finalAmount) || 0;
+          return sum + s;
+        }, 0);
+        const mdrEst = Math.round(verifiedRevenue * ((Number(state.settings.mdrPercent) || 0) / 100));
+        const pendingVerify = activeOrders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify').length;
 
         const tabs = [
           { key: 'orders', label: 'Pesanan' },
@@ -301,7 +380,7 @@
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 space-y-6">
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
                 <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">${totalOrders}</div>
@@ -313,6 +392,11 @@
               <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
                 <div class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums">${formatRp(verifiedRevenue)}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(mdrEst)}</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
+                <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">${formatRp(outstanding)}</div>
               </div>
             </div>
 
@@ -321,78 +405,166 @@
         `;
       }
 
-      function renderOrdersTab() {
+      function renderOrdersListHtml() {
         const q = ui.search.trim().toLowerCase();
         const filtered = state.orders.filter(o => {
           const matchStage = ui.filterStage === 'ALL' || o.stage === ui.filterStage;
-          const matchQ = !q || `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName}`.toLowerCase().includes(q);
-          return matchStage && matchQ;
+          const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
+          return matchStage && (!q || hay.includes(q));
         });
 
+        if (ui.sortBy === 'deadline') {
+          filtered.sort((a, b) => {
+            const doneA = (a.stage === 'Selesai & File Terkirim' || a.stage === 'Dibatalkan') ? 1 : 0;
+            const doneB = (b.stage === 'Selesai & File Terkirim' || b.stage === 'Dibatalkan') ? 1 : 0;
+            if (doneA !== doneB) return doneA - doneB;
+            return getDeadlineMeta(a.deadline).ts - getDeadlineMeta(b.deadline).ts;
+          });
+        }
+
+        if (!filtered.length) {
+          return `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs sm:text-sm text-slate-500">
+              ${q ? `Tidak ada pesanan cocok dengan "${esc(ui.search)}".` : 'Belum ada pesanan yang tersimpan di browser ini.'}
+            </div>
+          `;
+        }
+
+        return filtered.map(o => {
+          const dl = getDeadlineMeta(o.deadline);
+          const express = isExpressOrder(o);
+          const isDoneOrCancel = o.stage === 'Selesai & File Terkirim' || o.stage === 'Dibatalkan';
+          const driveHref = safeHref(o.driveLink);
+          const fileHref = o.formatFile ? safeFormatDataUrl(o.formatFile.dataUrl) : '';
+          const waDigits = normalizeWa(o.clientWa);
+          const waClientUrl = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Halo ${o.clientName}, terkait pesanan *${o.id}* (${o.title}) di ${state.settings.studioName || 'ZeroRev'}, status saat ini: *${o.stage}*.`)}` : '';
+          const maxRev = Number(o.maxRevisions || state.settings.maxRevisions) || 4;
+          const usedRev = Number(o.revisionsUsed) || 0;
+          const channelLabel = o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
+
+          return `
+            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
+                    <span class="text-xs font-bold text-slate-500">${esc(o.createdLabel || '')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${channelLabel}</span>
+                    ${express ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">EXPRESS</span>` : ''}
+                    ${(!isDoneOrCancel && dl.tag) ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">${esc(dl.tag)}</span>` : ''}
+                  </div>
+                  <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h3>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">
+                    ${esc(o.clientName)} • ${esc(o.clientWa)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''}
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
+                  <div class="text-[11px] text-slate-500 tabular-nums">DP: ${formatRp(o.dpAmount)} | Sisa: ${formatRp(o.finalAmount)}</div>
+                  <div class="text-[11px] font-bold mt-0.5 ${isDoneOrCancel ? 'text-slate-400' : dl.cls}">Deadline: ${esc(dl.text)}</div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
+                <div><span class="text-slate-500 dark:text-slate-400 block">${o.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-900 dark:text-white">${esc(o.pptRatio || o.paperSize || '-')}</span></div>
+                <div><span class="text-slate-500 dark:text-slate-400 block">Add-on</span><span class="font-bold text-slate-900 dark:text-white">${esc(o.addonsSummary || 'Tidak ada')}</span></div>
+                <div><span class="text-slate-500 dark:text-slate-400 block">Patungan</span><span class="font-bold text-slate-900 dark:text-white">${Number(o.groupSplit) > 1 ? `${Number(o.groupSplit)} org (≈ ${formatRp(Math.ceil((Number(o.total) || 0) / Number(o.groupSplit)))})` : 'Sendiri'}</span></div>
+                <div>
+                  <span class="text-slate-500 dark:text-slate-400 block">Revisi Minor</span>
+                  <div class="flex items-center gap-1.5 mt-0.5">
+                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', -1)" class="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold">−</button>
+                    <span class="font-extrabold tabular-nums ${usedRev >= maxRev ? 'text-rose-600 dark:text-rose-400' : ''}">${usedRev}/${maxRev}</span>
+                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', 1)" class="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold">+</button>
+                  </div>
+                </div>
+              </div>
+
+              ${(o.formatFile?.name || o.driveLink) ? `
+                <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/70 space-y-1.5 text-xs">
+                  ${o.formatFile?.name ? `
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                      <span class="text-slate-700 dark:text-slate-200"><b>File Format:</b> ${esc(o.formatFile.name)} (${formatBytes(o.formatFile.size)})${o.formatFile.tooLarge ? ' — cek Drive/WA' : ''}</span>
+                      ${fileHref ? `<a href="${esc(fileHref)}" download="${esc(o.formatFile.name)}" class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">Unduh File</a>` : ''}
+                    </div>
+                  ` : ''}
+                  ${o.driveLink ? `
+                    <div class="break-all text-slate-700 dark:text-slate-200">
+                      <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">Status Pengerjaan</label>
+                  <select onchange="admin.updateStage('${esc(o.id)}', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                    ${STAGES.map(s => `<option value="${esc(s.key)}" ${o.stage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">Status DP 50%</label>
+                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'dp', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                    <option value="unpaid" ${o.dpStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
+                    <option value="pending_verify" ${o.dpStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
+                    <option value="verified" ${o.dpStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="block font-bold text-slate-500 mb-1">Status Pelunasan 50%</label>
+                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'final', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                    <option value="unpaid" ${o.finalStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
+                    <option value="pending_verify" ${o.finalStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
+                    <option value="verified" ${o.finalStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
+                  </select>
+                </div>
+              </div>
+
+              ${(o.logs && o.logs.length) ? `
+                <div class="space-y-1 max-h-28 overflow-y-auto pt-1 border-t border-slate-100 dark:border-slate-800">
+                  ${o.logs.slice().reverse().map(l => `
+                    <div class="flex items-start gap-2 text-[11px]">
+                      <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold shrink-0">${esc(l.time)}</span>
+                      <span class="text-slate-600 dark:text-slate-300 pt-0.5">${esc(l.text)}</span>
+                    </div>
+                  `).join('')}
+                </div>
+              ` : ''}
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700">+ Catatan Progres</button>
+                  ${waClientUrl ? `<a href="${waClientUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Chat WA Klien</a>` : ''}
+                </div>
+                <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50">Hapus</button>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
+      function renderOrdersTab() {
         return `
           <div class="space-y-4 fade-in">
-            <div class="flex flex-col sm:flex-row gap-3">
-              <input type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, judul..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-              <select onchange="admin.setFilterStage(this.value)" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold">
-                <option value="ALL" ${ui.filterStage === 'ALL' ? 'selected' : ''}>Semua Status</option>
-                ${STAGES.map(s => `<option value="${esc(s.key)}" ${ui.filterStage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
-              </select>
-            </div>
-
-            ${filtered.length ? filtered.map(o => `
-              <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-                <div class="flex flex-wrap items-start justify-between gap-3">
-                  <div class="space-y-1">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400">${esc(o.id)}</span>
-                      <span class="text-xs font-bold text-slate-500">${esc(o.createdLabel || '')}</span>
-                    </div>
-                    <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h3>
-                    <div class="text-xs text-slate-500 dark:text-slate-400">${esc(o.clientName)} • ${esc(o.clientWa)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})</div>
-                  </div>
-                  <div class="text-right">
-                    <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
-                    <div class="text-[11px] text-slate-500">DP: ${formatRp(o.dpAmount)} | Sisa: ${formatRp(o.finalAmount)}</div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-1">Status Pengerjaan</label>
-                    <select onchange="admin.updateStage('${esc(o.id)}', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
-                      ${STAGES.map(s => `<option value="${esc(s.key)}" ${o.stage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-1">Status DP 50%</label>
-                    <select onchange="admin.updatePayStatus('${esc(o.id)}', 'dp', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
-                      <option value="unpaid" ${o.dpStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
-                      <option value="pending_verify" ${o.dpStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
-                      <option value="verified" ${o.dpStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label class="block font-bold text-slate-500 mb-1">Status Pelunasan 50%</label>
-                    <select onchange="admin.updatePayStatus('${esc(o.id)}', 'final', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
-                      <option value="unpaid" ${o.finalStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
-                      <option value="pending_verify" ${o.finalStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
-                      <option value="verified" ${o.finalStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                  <div class="flex flex-wrap items-center gap-2">
-                    <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200">+ Catatan Progres</button>
-                    <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50">Hapus</button>
-                  </div>
-                </div>
-              </article>
-            `).join('') : `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs sm:text-sm text-slate-500">
-                Belum ada pesanan yang tersimpan di browser ini.
+            <div class="flex flex-col lg:flex-row gap-3">
+              <input id="admin-search-input" type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, WA, judul, kampus..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <div class="flex flex-wrap gap-2">
+                <select onchange="admin.setFilterStage(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold">
+                  <option value="ALL" ${ui.filterStage === 'ALL' ? 'selected' : ''}>Semua Status</option>
+                  ${STAGES.map(s => `<option value="${esc(s.key)}" ${ui.filterStage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
+                </select>
+                <select onchange="admin.setSortBy(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold">
+                  <option value="newest" ${ui.sortBy === 'newest' ? 'selected' : ''}>Urut: Terbaru</option>
+                  <option value="deadline" ${ui.sortBy === 'deadline' ? 'selected' : ''}>Urut: Deadline Terdekat</option>
+                </select>
+                <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">Backup JSON</button>
+                <label class="px-3.5 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/50 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer flex items-center">
+                  Restore JSON
+                  <input type="file" accept=".json,application/json" onchange="admin.importBackup(this)" class="hidden" />
+                </label>
               </div>
-            `}
+            </div>
+            <div id="admin-orders-list" class="space-y-4">${renderOrdersListHtml()}</div>
           </div>
         `;
       }
@@ -400,12 +572,17 @@
       function renderRatesTab() {
         const r = state.rates;
         const fields = [
+          ['makalahBase', 'Makalah (Biaya Dasar)'],
           ['makalahPerUnit', 'Makalah / Resume (per Bab)'],
+          ['laprakBase', 'Laprak (Biaya Dasar)'],
           ['laprakPerUnit', 'Laporan Praktikum (per Modul)'],
+          ['tbBase', 'Tugas Besar (Biaya Dasar)'],
           ['tbPerUnit', 'Laporan Tugas Besar (per Bab)'],
           ['logbookMin', 'Logbook (Tarif Minimum)'],
           ['logbookPerUnit', 'Logbook (per Lembar)'],
+          ['pptBase', 'PPT (Biaya Dasar)'],
           ['pptPerUnit', 'PPT Presentasi (per Slide)'],
+          ['paperA4Fee', 'Tambahan Kertas A4'],
           ['paperA5Fee', 'Tambahan Kertas A5'],
           ['paperF4Fee', 'Tambahan Kertas Folio / F4'],
           ['addonPageNumberPerPage', 'Add-on Page Number (per Halaman)'],
@@ -437,11 +614,13 @@
 
       function renderQrisTab() {
         const s = state.settings;
+        const danaSrc = safeImageSrc(s.danaQrisImage);
+        const briSrc = safeImageSrc(s.briQrisImage);
         return `
           <form onsubmit="admin.saveSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 fade-in">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS, WhatsApp &amp; PIN</h2>
-              <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, dan unggah gambar QRIS.</p>
+              <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
@@ -469,18 +648,36 @@
                 <input name="briNmid" type="text" value="${esc(s.briNmid)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS DANA Bisnis</label>
-                <input type="file" accept="image/*" onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs" />
-                ${s.danaQrisImage ? `<img src="${esc(s.danaQrisImage)}" alt="QRIS DANA" class="mt-2 h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />` : ''}
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Maks. Revisi Minor Default</label>
+                <input name="maxRevisions" type="number" min="0" value="${Number(s.maxRevisions) || 4}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS BRI</label>
-                <input type="file" accept="image/*" onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs" />
-                ${s.briQrisImage ? `<img src="${esc(s.briQrisImage)}" alt="QRIS BRI" class="mt-2 h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />` : ''}
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Potongan MDR QRIS (%)</label>
+                <input name="mdrPercent" type="number" min="0" step="0.1" value="${Number(s.mdrPercent) || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold tabular-nums" />
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS DANA Bisnis (maks. 1 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs" />
+                ${danaSrc ? `
+                  <div class="mt-2 flex items-start gap-2">
+                    <img src="${esc(danaSrc)}" alt="QRIS DANA" class="h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />
+                    <button type="button" onclick="admin.removeQris('danaQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">Hapus</button>
+                  </div>
+                ` : ''}
+              </div>
+              <div>
+                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS BRI (maks. 1 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs" />
+                ${briSrc ? `
+                  <div class="mt-2 flex items-start gap-2">
+                    <img src="${esc(briSrc)}" alt="QRIS BRI" class="h-28 rounded-xl border border-slate-200 object-contain bg-white p-1" />
+                    <button type="button" onclick="admin.removeQris('briQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold">Hapus</button>
+                  </div>
+                ` : ''}
               </div>
               <div>
                 <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Ganti PIN Admin (kosongkan jika tetap)</label>
-                <input name="newPin" type="password" inputmode="numeric" placeholder="PIN baru" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                <input name="newPin" type="password" inputmode="numeric" placeholder="PIN baru (min. 4 digit)" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
               </div>
             </div>
             <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold">Simpan Pengaturan</button>
@@ -508,7 +705,7 @@
             toast('Berhasil masuk ke Admin Panel!');
             render();
           } else {
-            toast('PIN salah! Default: 1234', 'error');
+            toast('PIN admin salah. Silakan coba lagi.', 'error');
           }
         },
         logout() {
@@ -522,32 +719,65 @@
         },
         setSearch(val) {
           ui.search = val;
-          render();
+          const wrap = document.getElementById('admin-orders-list');
+          if (wrap) wrap.innerHTML = renderOrdersListHtml();
         },
         setFilterStage(val) {
           ui.filterStage = val;
-          render();
+          const wrap = document.getElementById('admin-orders-list');
+          if (wrap) wrap.innerHTML = renderOrdersListHtml();
+        },
+        setSortBy(val) {
+          ui.sortBy = val === 'deadline' ? 'deadline' : 'newest';
+          const wrap = document.getElementById('admin-orders-list');
+          if (wrap) wrap.innerHTML = renderOrdersListHtml();
         },
         updateStage(orderId, stage) {
           const o = state.orders.find(x => x.id === orderId);
           if (!o) return;
-          o.stage = stage;
+          const prevStage = o.stage;
           o.logs = Array.isArray(o.logs) ? o.logs : [];
+          o.stage = stage;
           o.logs.push({ time: nowShortLabel(), text: `Admin mengubah status ke "${stage}".` });
-          saveState();
+          if (!saveState()) {
+            o.stage = prevStage;
+            o.logs.pop();
+            return toast('Gagal menyimpan perubahan (storage penuh).', 'error');
+          }
           toast('Status pengerjaan diperbarui.');
           render();
         },
         updatePayStatus(orderId, type, status) {
           const o = state.orders.find(x => x.id === orderId);
           if (!o) return;
-          if (type === 'dp') o.dpStatus = status;
-          else o.finalStatus = status;
+          const key = type === 'dp' ? 'dpStatus' : 'finalStatus';
+          const prevStatus = o[key];
           o.logs = Array.isArray(o.logs) ? o.logs : [];
+          o[key] = status;
           o.logs.push({ time: nowShortLabel(), text: `Status ${type === 'dp' ? 'DP 50%' : 'Pelunasan 50%'} diubah menjadi ${status}.` });
-          saveState();
+          if (!saveState()) {
+            o[key] = prevStatus;
+            o.logs.pop();
+            return toast('Gagal menyimpan status pembayaran.', 'error');
+          }
           toast('Status pembayaran diperbarui.');
           render();
+        },
+        updateRevision(orderId, delta) {
+          const o = state.orders.find(x => x.id === orderId);
+          if (!o) return;
+          const prev = Number(o.revisionsUsed) || 0;
+          const maxRev = Number(o.maxRevisions || state.settings.maxRevisions) || 4;
+          const next = Math.max(0, Math.min(maxRev + 5, prev + delta));
+          if (next === prev) return;
+          o.revisionsUsed = next;
+          if (!saveState()) {
+            o.revisionsUsed = prev;
+            return toast('Gagal menyimpan kuota revisi.', 'error');
+          }
+          toast(`Revisi minor diperbarui menjadi ${next}/${maxRev}.`);
+          const wrap = document.getElementById('admin-orders-list');
+          if (wrap) wrap.innerHTML = renderOrdersListHtml();
         },
         addLog(orderId) {
           const text = prompt('Masukkan catatan progres untuk klien:');
@@ -556,58 +786,146 @@
           if (!o) return;
           o.logs = Array.isArray(o.logs) ? o.logs : [];
           o.logs.push({ time: nowShortLabel(), text: text.trim() });
-          saveState();
+          if (!saveState()) {
+            o.logs.pop();
+            return toast('Gagal menyimpan catatan progres.', 'error');
+          }
           toast('Catatan progres ditambahkan.');
           render();
         },
         deleteOrder(orderId) {
           if (!confirm(`Hapus pesanan ${orderId}?`)) return;
+          const prev = state.orders;
           state.orders = state.orders.filter(x => x.id !== orderId);
-          saveState();
+          if (!saveState()) {
+            state.orders = prev;
+            return toast('Gagal menghapus pesanan.', 'error');
+          }
           toast(`Pesanan ${orderId} dihapus.`);
           render();
         },
         saveRates(e) {
           e.preventDefault();
+          const prev = { ...state.rates };
           const fd = new FormData(e.target);
           for (const [k, v] of fd.entries()) {
             state.rates[k] = Math.max(0, Number(v) || 0);
           }
           state.rates.ratesVersion = 4;
-          saveState();
+          if (!saveState()) {
+            state.rates = prev;
+            return toast('Gagal menyimpan tarif (storage penuh).', 'error');
+          }
           toast('Tarif layanan berhasil disimpan!');
           render();
         },
         saveSettings(e) {
           e.preventDefault();
+          const prev = { ...state.settings };
           const fd = new FormData(e.target);
+          const wa = normalizeWa(String(fd.get('whatsapp') || DEFAULT_WA).trim());
+          if (wa.length < 10 || wa.length > 15) {
+            return toast('Nomor WhatsApp admin tidak valid.', 'warning');
+          }
           state.settings.studioName = String(fd.get('studioName') || 'ZeroRev').trim();
-          state.settings.whatsapp = String(fd.get('whatsapp') || DEFAULT_WA).trim();
+          state.settings.whatsapp = wa;
           state.settings.danaMerchant = String(fd.get('danaMerchant') || '').trim();
           state.settings.danaNmid = String(fd.get('danaNmid') || '').trim();
           state.settings.briMerchant = String(fd.get('briMerchant') || '').trim();
           state.settings.briNmid = String(fd.get('briNmid') || '').trim();
+          state.settings.maxRevisions = Math.max(0, parseInt(fd.get('maxRevisions'), 10) || 4);
+          state.settings.mdrPercent = Math.max(0, Number(fd.get('mdrPercent')) || 0);
+          if (!saveState()) {
+            state.settings = prev;
+            return toast('Gagal menyimpan pengaturan (storage penuh).', 'error');
+          }
           const newPin = String(fd.get('newPin') || '').trim();
           if (newPin) {
+            if (newPin.length < 4) return toast('Pengaturan tersimpan, tapi PIN baru minimal 4 digit.', 'warning');
             try { localStorage.setItem(ADMIN_PIN_KEY, newPin); } catch {}
           }
-          saveState();
           toast('Pengaturan berhasil disimpan!');
           render();
         },
         uploadQris(input, field) {
           const file = input.files && input.files[0];
           if (!file) return;
+          const allowed = ['image/png', 'image/jpeg', 'image/webp'];
+          if (!allowed.includes(file.type)) {
+            input.value = '';
+            return toast('Format QRIS harus PNG, JPG, atau WebP.', 'error');
+          }
+          if (file.size > 1 * 1024 * 1024) {
+            input.value = '';
+            return toast('Ukuran gambar QRIS maksimal 1 MB agar penyimpanan browser tidak penuh.', 'warning');
+          }
           const reader = new FileReader();
+          reader.onerror = () => {
+            input.value = '';
+            toast('Gagal membaca file gambar QRIS.', 'error');
+          };
           reader.onload = () => {
-            if (typeof reader.result === 'string') {
-              state.settings[field] = reader.result;
-              saveState();
-              toast('Gambar QRIS berhasil diunggah!');
-              render();
+            if (typeof reader.result !== 'string') return;
+            const prev = state.settings[field];
+            state.settings[field] = reader.result;
+            if (!saveState()) {
+              state.settings[field] = prev;
+              input.value = '';
+              return toast('Gagal menyimpan gambar QRIS: penyimpanan browser penuh.', 'error');
             }
+            toast('Gambar QRIS berhasil diunggah!');
+            render();
           };
           reader.readAsDataURL(file);
+        },
+        removeQris(field) {
+          if (!confirm('Hapus gambar QRIS ini?')) return;
+          const prev = state.settings[field];
+          state.settings[field] = '';
+          if (!saveState()) {
+            state.settings[field] = prev;
+            return toast('Gagal menghapus gambar QRIS.', 'error');
+          }
+          toast('Gambar QRIS dihapus.');
+          render();
+        },
+        exportBackup() {
+          const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = `zerorev-backup-${todayISO()}.json`;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+          toast('File backup JSON berhasil diunduh.');
+        },
+        importBackup(input) {
+          const file = input.files && input.files[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || ''));
+              if (!parsed || !Array.isArray(parsed.orders)) throw new Error('FORMAT');
+              const def = getDefaultState();
+              const prev = state;
+              state = {
+                settings: { ...def.settings, ...(parsed.settings || {}) },
+                rates: { ...def.rates, ...(parsed.rates || {}) },
+                orders: parsed.orders
+              };
+              if (!saveState()) {
+                state = prev;
+                return toast('Gagal memulihkan backup: ukuran data melebihi batas browser.', 'error');
+              }
+              toast(`Backup dipulihkan (${state.orders.length} pesanan).`);
+              render();
+            } catch {
+              toast('File JSON backup tidak valid.', 'error');
+            } finally {
+              input.value = '';
+            }
+          };
+          reader.readAsText(file);
         }
       };
 
