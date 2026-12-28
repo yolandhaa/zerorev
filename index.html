@@ -46,46 +46,58 @@
 </head>
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] text-[#0F172A]">
 
-  <!-- STICKY HEADER (KHUSUS KLIEN — TANPA TOMBOL ADMIN) -->
-  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="h-16 flex items-center justify-between gap-3">
-        <button onclick="clientApp.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none">
-          <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-              <polyline points="14 2 14 8 20 8"/>
-              <path d="M9 15l2 2 4-4"/>
-            </svg>
-          </div>
-          <div class="leading-tight min-w-0">
-            <div id="header-studio-name" class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">ZeroRev</div>
-            <div class="text-[11px] font-medium text-slate-500 hidden sm:block truncate">Makalah, Laprak, TB, Logbook &amp; PPT Kelompok</div>
-          </div>
-        </button>
+  <!-- LAYAR LOGIN KLIEN (HANYA EMAIL & KATA SANDI) -->
+  <div id="auth-screen" class="hidden min-h-screen flex items-center justify-center p-4 bg-[#F8FAFC]"></div>
 
-        <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200 shrink-0">
-          <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
-          <span>QRIS DANA Bisnis &amp; BRI</span>
+  <!-- PORTAL KLIEN UTAMA -->
+  <div id="app-shell" class="hidden min-h-screen flex flex-col">
+    <!-- STICKY HEADER (KHUSUS KLIEN — TANPA TOMBOL ADMIN) -->
+    <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div class="h-16 flex items-center justify-between gap-3">
+          <button onclick="clientApp.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                <polyline points="14 2 14 8 20 8"/>
+                <path d="M9 15l2 2 4-4"/>
+              </svg>
+            </div>
+            <div class="leading-tight min-w-0">
+              <div id="header-studio-name" class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 truncate">ZeroRev</div>
+              <div class="text-[11px] font-medium text-slate-500 hidden sm:block truncate">Makalah, Laprak, TB, Logbook &amp; PPT Kelompok</div>
+            </div>
+          </button>
+
+          <div class="flex items-center gap-2 shrink-0">
+            <div class="hidden md:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-teal-50 text-teal-700 border border-teal-200">
+              <span class="w-1.5 h-1.5 rounded-full bg-teal-500"></span>
+              <span>QRIS DANA Bisnis &amp; BRI</span>
+            </div>
+            <span id="header-user-email" class="hidden sm:inline-block max-w-[170px] truncate px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-bold text-slate-600 border border-slate-200"></span>
+            <button type="button" onclick="clientApp.logout()" class="px-3 py-1.5 rounded-xl bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-200 text-xs font-bold text-slate-700 hover:text-rose-600 transition">
+              Keluar
+            </button>
+          </div>
         </div>
+
+        <nav id="client-nav" class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar"></nav>
       </div>
+    </header>
 
-      <nav id="client-nav" class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar"></nav>
-    </div>
-  </header>
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
+      <div id="client-view" class="fade-in"></div>
+    </main>
 
-  <!-- MAIN CONTENT -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
-    <div id="client-view" class="fade-in"></div>
-  </main>
-
-  <!-- FOOTER -->
-  <footer class="border-t border-slate-200 bg-white py-5 mt-auto">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-      <div><strong id="footer-studio-name" class="text-slate-800">ZeroRev</strong> — Jasa layouting &amp; perapian dokumen kuliah semester 1–4 berbasis draf asli klien.</div>
-      <div>Pembayaran resmi: QRIS <b>DANA Bisnis</b> &amp; <b>BRI</b></div>
-    </div>
-  </footer>
+    <!-- FOOTER -->
+    <footer class="border-t border-slate-200 bg-white py-5 mt-auto">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+        <div><strong id="footer-studio-name" class="text-slate-800">ZeroRev</strong> — Jasa layouting &amp; perapian dokumen kuliah semester 1–4 berbasis draf asli klien.</div>
+        <div>Pembayaran resmi: QRIS <b>DANA Bisnis</b> &amp; <b>BRI</b></div>
+      </div>
+    </footer>
+  </div>
 
   <!-- TOAST ROOT -->
   <div id="toast-root" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
@@ -95,6 +107,8 @@
       'use strict';
 
       const STORAGE_KEY = 'zerorev_studio_v1';
+      const USERS_KEY = 'zerorev_client_users_v1';
+      const CLIENT_SESSION_KEY = 'zerorev_client_session_v1';
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP', desc: 'Menunggu jadwal & verifikasi DP 50%' },
@@ -213,6 +227,49 @@
         }
       }
 
+      function loadUsers() {
+        try {
+          const raw = localStorage.getItem(USERS_KEY);
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function saveUsers(users) {
+        try {
+          localStorage.setItem(USERS_KEY, JSON.stringify(users));
+          return true;
+        } catch {
+          toast('Gagal menyimpan akun di browser ini.', 'error');
+          return false;
+        }
+      }
+
+      function getSessionEmail() {
+        try {
+          return sessionStorage.getItem(CLIENT_SESSION_KEY) || '';
+        } catch {
+          return '';
+        }
+      }
+
+      function setSessionEmail(email) {
+        try {
+          if (email) sessionStorage.setItem(CLIENT_SESSION_KEY, email);
+          else sessionStorage.removeItem(CLIENT_SESSION_KEY);
+        } catch {}
+      }
+
+      async function sha256(text) {
+        if (!window.crypto || !window.crypto.subtle) {
+          throw new Error('NO_WEB_CRYPTO');
+        }
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+      }
+
       function getDefaultDeadline() {
         const d = new Date();
         d.setDate(d.getDate() + 2);
@@ -221,9 +278,12 @@
 
       let state = loadState();
       let ui = {
+        userEmail: getSessionEmail(),
+        authMode: 'login', // login | register
+        authEmail: '',
         tab: 'home', // home | calc | track | qris
-        trackQuery: state.orders[0]?.id || '',
-        qrisOrderId: state.orders[0]?.id || '',
+        trackQuery: '',
+        qrisOrderId: '',
         qrisChannel: 'dana', // dana | bri
         qrisPayMode: 'dp',   // dp | full | final
         calc: {
@@ -255,6 +315,19 @@
         const d = new Date();
         return `${d.getDate()} ${d.toLocaleDateString('id-ID', { month: 'short' })}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
       };
+
+      function getClientOrders() {
+        const em = (ui.userEmail || '').toLowerCase();
+        return state.orders.filter(o => !o.clientEmail || String(o.clientEmail).toLowerCase() === em);
+      }
+
+      if (ui.userEmail) {
+        const first = getClientOrders()[0];
+        if (first) {
+          ui.trackQuery = first.id;
+          ui.qrisOrderId = first.id;
+        }
+      }
 
       function formatDeadline(val) {
         if (!val) return '-';
@@ -306,6 +379,83 @@
         el.textContent = message;
         root.appendChild(el);
         setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3000);
+      }
+
+      function renderAuthScreen() {
+        const studio = state.settings.studioName || 'ZeroRev';
+        const isLogin = ui.authMode === 'login';
+        const authEl = document.getElementById('auth-screen');
+        authEl.innerHTML = `
+          <div class="w-full max-w-sm bg-white border border-slate-200 rounded-3xl p-6 sm:p-7 shadow-sm space-y-5 fade-in">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 shrink-0">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                  <polyline points="14 2 14 8 20 8"/>
+                  <path d="M9 15l2 2 4-4"/>
+                </svg>
+              </div>
+              <div class="leading-tight">
+                <h1 class="text-lg font-extrabold text-slate-900">${esc(studio)}</h1>
+                <p class="text-xs text-slate-500">Portal Klien</p>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
+              <button type="button" onclick="clientApp.setAuthMode('login')" class="py-2 rounded-lg text-xs font-bold transition ${isLogin ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                Masuk
+              </button>
+              <button type="button" onclick="clientApp.setAuthMode('register')" class="py-2 rounded-lg text-xs font-bold transition ${!isLogin ? 'bg-white text-indigo-600 shadow-sm' : 'text-slate-600 hover:text-slate-900'}">
+                Daftar
+              </button>
+            </div>
+
+            <form onsubmit="clientApp.handleAuthSubmit(event)" class="space-y-4">
+              <div>
+                <label for="auth-email" class="block text-xs font-bold text-slate-700 mb-1.5">Alamat Email</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  value="${esc(ui.authEmail)}"
+                  placeholder="nama@email.com"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                />
+              </div>
+
+              <div>
+                <label for="auth-password" class="block text-xs font-bold text-slate-700 mb-1.5">Kata Sandi</label>
+                <div class="relative">
+                  <input
+                    id="auth-password"
+                    type="password"
+                    autocomplete="${isLogin ? 'current-password' : 'new-password'}"
+                    required
+                    minlength="${isLogin ? 1 : 6}"
+                    placeholder="${isLogin ? 'Masukkan kata sandi' : 'Minimal 6 karakter'}"
+                    class="w-full px-3.5 py-2.5 pr-24 rounded-xl border border-slate-200 bg-slate-50/60 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:bg-white"
+                  />
+                  <button
+                    id="auth-pw-toggle"
+                    type="button"
+                    onclick="clientApp.toggleAuthPassword()"
+                    class="absolute right-2.5 top-1/2 -translate-y-1/2 px-2 py-1 rounded-lg text-[11px] font-bold text-slate-500 hover:text-indigo-600"
+                  >
+                    Lihat
+                  </button>
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                class="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold shadow-sm shadow-indigo-600/20 transition"
+              >
+                ${isLogin ? 'Masuk' : 'Daftar Akun'}
+              </button>
+            </form>
+          </div>
+        `;
       }
 
       function getPaperFee(paperSize) {
@@ -563,7 +713,7 @@
               </div>
             </section>
 
-            <!-- SYARAT & FAQ DIGABUNG DI BERANDA -->
+            <!-- SYARAT & FAQ -->
             <section class="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 space-y-4 shadow-sm">
               <div>
                 <h2 class="text-xl font-extrabold text-slate-900">Syarat Layanan &amp; FAQ</h2>
@@ -667,11 +817,11 @@
                     <label class="text-sm font-bold text-slate-900">Jumlah ${esc(res.meta.unitLabel)}</label>
                     <div class="flex items-center gap-2">
                       <button type="button" onclick="clientApp.stepQty(-1)" class="w-9 h-9 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-700 hover:bg-slate-100">−</button>
-                      <input type="number" id="calc-qty-num" min="${res.meta.minQty}" max="${res.meta.maxQty}" value="${res.qty}" oninput="clientApp.calcQtyInput(this.value)" class="w-20 h-9 text-center rounded-lg border border-slate-300 bg-white text-sm font-extrabold tabular-nums" />
+                      <input type="number" id="calc-qty-num" min="${res.meta.minQty}" max="${res.meta.maxQty}" value="${res.qty}" oninput="clientApp.calcQtyInput(this.value, false)" class="w-20 h-9 text-center rounded-lg border border-slate-300 bg-white text-sm font-extrabold tabular-nums" />
                       <button type="button" onclick="clientApp.stepQty(1)" class="w-9 h-9 rounded-lg border border-slate-300 bg-white font-extrabold text-slate-700 hover:bg-slate-100">+</button>
                     </div>
                   </div>
-                  <input type="range" id="calc-qty-range" min="${res.meta.minQty}" max="${res.meta.maxQty}" value="${res.qty}" oninput="clientApp.calcQtyInput(this.value)" class="w-full accent-indigo-600 cursor-pointer" />
+                  <input type="range" id="calc-qty-range" min="${res.meta.minQty}" max="${res.meta.maxQty}" value="${res.qty}" oninput="clientApp.calcQtyInput(this.value, true)" class="w-full accent-indigo-600 cursor-pointer" />
                   <div class="flex justify-between text-[11px] text-slate-400 tabular-nums">
                     <span>Min: ${res.meta.minQty} ${esc(res.meta.unitLabel)}</span>
                     <span>Maks: ${res.meta.maxQty} ${esc(res.meta.unitLabel)}</span>
@@ -845,9 +995,10 @@
 
       // 3. TRACKING ORDER
       function renderTrack(el) {
+        const myOrders = getClientOrders();
         const q = (ui.trackQuery || '').trim().toLowerCase();
         const order = q
-          ? state.orders.find(o => o.id.toLowerCase() === q || o.clientName.toLowerCase().includes(q) || (o.clientWa || '').includes(q))
+          ? myOrders.find(o => o.id.toLowerCase() === q || o.clientName.toLowerCase().includes(q) || (o.clientWa || '').includes(q))
           : null;
         const idx = order ? STAGES.findIndex(s => s.key === order.stage) : -1;
         const hasDue = order && (order.dpStatus !== 'verified' || order.finalStatus !== 'verified');
@@ -863,10 +1014,10 @@
                 <input type="text" id="track-search-input" value="${esc(ui.trackQuery)}" placeholder="contoh: ZR-2601" class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 <button onclick="clientApp.searchTrack()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">Cari Order</button>
               </div>
-              ${state.orders.length > 0 ? `
+              ${myOrders.length > 0 ? `
                 <div class="flex flex-wrap items-center gap-1.5">
                   <span class="text-[11px] font-bold text-slate-400 mr-1">Order terakhir:</span>
-                  ${state.orders.slice(0, 5).map(o => `
+                  ${myOrders.slice(0, 5).map(o => `
                     <button onclick="clientApp.quickTrack('${esc(o.id)}')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold border transition ${ui.trackQuery === o.id ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">${esc(o.id)}</button>
                   `).join('')}
                 </div>
@@ -947,7 +1098,7 @@
               </div>
             ` : `
               <div class="bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-sm text-slate-500">
-                ${state.orders.length === 0 ? 'Belum ada order di browser ini. Buat pesanan dulu lewat tab <b>Kalkulator &amp; Form Order</b>.' : 'Order tidak ditemukan. Cek kembali kode order atau nama pemesan.'}
+                ${myOrders.length === 0 ? 'Belum ada order di akun ini. Buat pesanan dulu lewat tab <b>Kalkulator &amp; Form Order</b>.' : 'Order tidak ditemukan. Cek kembali kode order atau nama pemesan.'}
               </div>
             `}
           </div>
@@ -961,13 +1112,14 @@
       // 4. PEMBAYARAN QRIS (DANA BISNIS & BRI)
       function renderQris(el) {
         const s = state.settings;
+        const myOrders = getClientOrders();
         const isDana = ui.qrisChannel === 'dana';
         const qrisImg = isDana ? s.danaQrisImage : s.briQrisImage;
         const merchant = isDana ? (s.danaMerchant || 'DANA Bisnis — ZeroRev') : (s.briMerchant || 'BRI QRIS — ZeroRev');
         const nmid = isDana ? (s.danaNmid || '-') : (s.briNmid || '-');
         const channelLabel = isDana ? 'QRIS DANA Bisnis' : 'QRIS BRI';
 
-        const order = state.orders.find(o => o.id === ui.qrisOrderId) || state.orders[0] || null;
+        const order = myOrders.find(o => o.id === ui.qrisOrderId) || myOrders[0] || null;
         if (order && ui.qrisOrderId !== order.id) ui.qrisOrderId = order.id;
 
         const dpVerified = order && order.dpStatus === 'verified';
@@ -1001,11 +1153,11 @@
                 </button>
               </div>
 
-              ${state.orders.length > 0 ? `
+              ${myOrders.length > 0 ? `
                 <div>
                   <label class="block text-xs font-bold text-slate-600 mb-1">Pilih Kode Order</label>
                   <select onchange="clientApp.selectQrisOrder(this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-sm font-bold">
-                    ${state.orders.map(o => `<option value="${esc(o.id)}" ${order && order.id === o.id ? 'selected' : ''}>${esc(o.id)} — ${esc(o.clientName)} (${formatRp(o.total)})</option>`).join('')}
+                    ${myOrders.map(o => `<option value="${esc(o.id)}" ${order && order.id === o.id ? 'selected' : ''}>${esc(o.id)} — ${esc(o.clientName)} (${formatRp(o.total)})</option>`).join('')}
                   </select>
                 </div>
               ` : ''}
@@ -1096,9 +1248,28 @@
 
       function render() {
         state = loadState();
+        const authScreen = document.getElementById('auth-screen');
+        const appShell = document.getElementById('app-shell');
+
+        if (!ui.userEmail) {
+          authScreen.classList.remove('hidden');
+          appShell.classList.add('hidden');
+          renderAuthScreen();
+          return;
+        }
+
+        authScreen.classList.add('hidden');
+        appShell.classList.remove('hidden');
+
         const name = state.settings.studioName || 'ZeroRev';
         document.getElementById('header-studio-name').textContent = name;
         document.getElementById('footer-studio-name').textContent = name;
+        const emailBadge = document.getElementById('header-user-email');
+        if (emailBadge) {
+          emailBadge.textContent = ui.userEmail;
+          emailBadge.title = ui.userEmail;
+        }
+
         renderNav();
         const el = document.getElementById('client-view');
         if (ui.tab === 'home') renderHome(el);
@@ -1108,6 +1279,88 @@
       }
 
       window.clientApp = {
+        setAuthMode(mode) {
+          const emailInp = document.getElementById('auth-email');
+          if (emailInp) ui.authEmail = emailInp.value;
+          ui.authMode = mode === 'register' ? 'register' : 'login';
+          renderAuthScreen();
+        },
+        toggleAuthPassword() {
+          const inp = document.getElementById('auth-password');
+          const btn = document.getElementById('auth-pw-toggle');
+          if (!inp || !btn) return;
+          const isHidden = inp.type === 'password';
+          inp.type = isHidden ? 'text' : 'password';
+          btn.textContent = isHidden ? 'Sembunyikan' : 'Lihat';
+        },
+        async handleAuthSubmit(event) {
+          event.preventDefault();
+          const email = (document.getElementById('auth-email')?.value || '').trim().toLowerCase();
+          const password = document.getElementById('auth-password')?.value || '';
+          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+          if (!emailRegex.test(email)) {
+            return toast('Masukkan alamat email yang valid.', 'warning');
+          }
+          if (ui.authMode === 'register' && password.length < 6) {
+            return toast('Kata sandi minimal 6 karakter.', 'warning');
+          }
+          if (!password) {
+            return toast('Masukkan kata sandi.', 'warning');
+          }
+
+          let hash = '';
+          try {
+            hash = await sha256(password);
+          } catch {
+            return toast('Browser memerlukan HTTPS atau localhost untuk fitur login.', 'error');
+          }
+
+          const users = loadUsers();
+          const existing = users.find(u => String(u.email).toLowerCase() === email);
+
+          if (ui.authMode === 'register') {
+            if (existing) {
+              return toast('Email sudah terdaftar. Silakan pindah ke tab Masuk.', 'warning');
+            }
+            users.push({ email, passwordHash: hash, createdAt: todayISO() });
+            if (!saveUsers(users)) return;
+            setSessionEmail(email);
+            ui.userEmail = email;
+            ui.authEmail = '';
+            ui.tab = 'home';
+            const first = getClientOrders()[0];
+            ui.trackQuery = first ? first.id : '';
+            ui.qrisOrderId = first ? first.id : '';
+            toast('Akun berhasil dibuat dan langsung masuk!');
+            render();
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          } else {
+            if (!existing || existing.passwordHash !== hash) {
+              return toast('Alamat email atau kata sandi salah.', 'error');
+            }
+            setSessionEmail(email);
+            ui.userEmail = email;
+            ui.authEmail = '';
+            ui.tab = 'home';
+            const first = getClientOrders()[0];
+            ui.trackQuery = first ? first.id : '';
+            ui.qrisOrderId = first ? first.id : '';
+            toast('Berhasil masuk!');
+            render();
+            window.scrollTo({ top: 0, behavior: 'instant' });
+          }
+        },
+        logout() {
+          setSessionEmail('');
+          ui.userEmail = '';
+          ui.authMode = 'login';
+          ui.authEmail = '';
+          ui.tab = 'home';
+          toast('Anda sudah keluar dari akun.');
+          render();
+          window.scrollTo({ top: 0, behavior: 'instant' });
+        },
         setTab(t) { ui.tab = t; render(); window.scrollTo({ top: 0, behavior: 'instant' }); },
         selectPackage(key) {
           const meta = SERVICE_META[key] || SERVICE_META.makalah;
@@ -1141,20 +1394,28 @@
           if (hint) hint.textContent = `≈ ${formatRp(res.perMember)} / orang`;
         },
         setCalcField(key, val) { ui.calc[key] = val; },
-        calcQtyInput(val) {
+        calcQtyInput(val, fromRange = false) {
           const meta = SERVICE_META[ui.calc.serviceKey];
-          const q = Math.max(meta.minQty, Math.min(meta.maxQty, parseInt(val, 10) || meta.minQty));
-          ui.calc.qty = q;
+          const raw = parseInt(val, 10);
+          const clamped = isNaN(raw) ? meta.minQty : Math.max(meta.minQty, Math.min(meta.maxQty, raw));
+          ui.calc.qty = clamped;
           const numEl = document.getElementById('calc-qty-num');
           const rngEl = document.getElementById('calc-qty-range');
-          if (numEl && numEl.value != q) numEl.value = q;
-          if (rngEl && rngEl.value != q) rngEl.value = q;
+          if (fromRange && numEl) numEl.value = clamped;
+          if (!fromRange && rngEl) rngEl.value = clamped;
           const box = document.getElementById('calc-summary-box');
           if (box) box.innerHTML = renderCalcSummaryInner(computeCalc());
         },
         stepQty(delta) {
           const meta = SERVICE_META[ui.calc.serviceKey];
-          this.calcQtyInput((parseInt(ui.calc.qty, 10) || meta.minQty) + delta);
+          const next = Math.max(meta.minQty, Math.min(meta.maxQty, (parseInt(ui.calc.qty, 10) || meta.minQty) + delta));
+          ui.calc.qty = next;
+          const numEl = document.getElementById('calc-qty-num');
+          const rngEl = document.getElementById('calc-qty-range');
+          if (numEl) numEl.value = next;
+          if (rngEl) rngEl.value = next;
+          const box = document.getElementById('calc-summary-box');
+          if (box) box.innerHTML = renderCalcSummaryInner(computeCalc());
         },
         submitOrder() {
           const c = ui.calc;
@@ -1170,6 +1431,7 @@
             id: newId,
             createdAt: todayISO(),
             deadline: (c.deadline || '').replace('T', ' '),
+            clientEmail: ui.userEmail,
             clientName: c.clientName.trim(),
             clientWa: c.clientWa.trim(),
             title: c.title.trim(),
@@ -1194,7 +1456,7 @@
             stage: STAGES[0].key,
             revisionsUsed: 0,
             maxRevisions: Number(state.settings.maxRevisions) || 4,
-            logs: [{ time: nowShortLabel(), text: `Order ${newId} dibuat oleh ${c.clientName.trim()} — menunggu DP 50%.` }]
+            logs: [{ time: nowShortLabel(), text: `Order ${newId} dibuat oleh ${c.clientName.trim()} (${ui.userEmail}) — menunggu DP 50%.` }]
           });
           saveState();
           ui.qrisOrderId = newId;
@@ -1210,6 +1472,7 @@
           const studio = state.settings.studioName || 'ZeroRev';
           const lines = [
             `Halo Admin *${studio}*, saya mau pesan perapian dokumen:`,
+            `Email Akun: ${ui.userEmail || '-'}`,
             `Nama: ${c.clientName || '-'}`,
             `No. WA: ${c.clientWa || '-'}`,
             `Tugas / MK: ${c.title || '-'}`,
@@ -1234,7 +1497,7 @@
         },
         quickTrack(id) { ui.trackQuery = id; render(); },
         openQrisForOrder(id) {
-          const o = state.orders.find(x => x.id === id);
+          const o = getClientOrders().find(x => x.id === id);
           ui.qrisOrderId = id;
           ui.qrisPayMode = o && o.dpStatus === 'verified' ? 'final' : 'dp';
           ui.tab = 'qris';
