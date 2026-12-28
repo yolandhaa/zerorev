@@ -3,15 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Admin Panel — ZeroRev</title>
+  <meta name="robots" content="noindex, nofollow" />
+  <title>404 — Halaman Tidak Ditemukan</title>
 
   <script>
     try {
-      if (localStorage.getItem('zerorev_theme_v1') === 'dark') {
-        document.documentElement.classList.add('dark');
-        document.documentElement.style.colorScheme = 'dark';
-      } else {
-        document.documentElement.style.colorScheme = 'light';
+      const p = new URLSearchParams(window.location.search);
+      if (p.get('akses') === 'zr2026') {
+        document.title = 'Admin Panel — ZeroRev';
+        if (localStorage.getItem('zerorev_theme_v1') === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.colorScheme = 'dark';
+        } else {
+          document.documentElement.style.colorScheme = 'light';
+        }
       }
     } catch {}
   </script>
@@ -85,6 +90,46 @@
     (() => {
       'use strict';
 
+      // ==========================================================
+      // LAPISAN 1: KUNCI AKSES URL RAHASIA (?akses=zr2026)
+      // ==========================================================
+      const SECRET_PARAM_NAME = 'akses';
+      const SECRET_PARAM_VALUE = 'zr2026';
+
+      function hasValidAccessKey() {
+        try {
+          const params = new URLSearchParams(window.location.search);
+          return params.get(SECRET_PARAM_NAME) === SECRET_PARAM_VALUE;
+        } catch {
+          return false;
+        }
+      }
+
+      function renderFake404() {
+        document.title = '404 — Halaman Tidak Ditemukan';
+        document.documentElement.classList.remove('dark');
+        document.documentElement.style.colorScheme = 'light';
+        const root = document.getElementById('admin-root');
+        if (!root) return;
+        root.innerHTML = `
+          <main class="min-h-screen flex items-center justify-center p-6 bg-[#F8FAFC] text-[#0F172A]">
+            <div class="max-w-md w-full text-center space-y-3">
+              <div class="text-6xl font-extrabold tracking-tight text-slate-300 tabular-nums">404</div>
+              <h1 class="text-xl font-bold text-slate-900">404 — Halaman Tidak Ditemukan</h1>
+              <p class="text-sm text-slate-500">Halaman yang Anda cari tidak tersedia atau telah dipindahkan.</p>
+            </div>
+          </main>
+        `;
+      }
+
+      if (!hasValidAccessKey()) {
+        renderFake404();
+        return;
+      }
+
+      // ==========================================================
+      // KONFIGURASI SUPABASE & PARAMETER KEAMANAN
+      // ==========================================================
       const SUPABASE_URL = 'https://tnmutwakyiwwtckprpcz.supabase.co';
       const SUPABASE_ANON_KEY = 'sb_publishable_j95H6g6rHbVS7_7WH4lXLQ_MXIuUcHr';
       const ADMIN_EMAIL = '2503009@itg.ac.id';
@@ -96,6 +141,15 @@
       const OLD_PLACEHOLDER_WA = '6281234567890';
       const MAX_QRIS_BYTES = 2 * 1024 * 1024;
       const ALLOWED_QRIS_MIME = new Set(['image/png', 'image/jpeg', 'image/webp']);
+
+      // Lapisan 2: Anti Brute-Force Lockout (3x gagal -> kunci 15 menit)
+      const LOGIN_LOCK_KEY = 'zerorev_admin_lockout_v1';
+      const MAX_LOGIN_ATTEMPTS = 3;
+      const LOCKOUT_DURATION_MS = 15 * 60 * 1000;
+
+      // Lapisan 3: Auto-Logout saat idle 30 menit
+      const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
+      const IDLE_CHECK_INTERVAL_MS = 15 * 1000;
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
@@ -120,6 +174,161 @@
         return Boolean(user && String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL);
       }
 
+      // ==========================================================
+      // LAPISAN 2: HELPER LOCKOUT (ANTI BRUTE-FORCE)
+      // ==========================================================
+      let lockoutTimerId = null;
+
+      function getLockoutState() {
+        try {
+          const raw = localStorage.getItem(LOGIN_LOCK_KEY);
+          if (!raw) return { attempts: 0, lockedUntil: 0 };
+          const parsed = JSON.parse(raw);
+          const attempts = Math.max(0, parseInt(parsed?.attempts, 10) || 0);
+          const lockedUntil = Math.max(0, Number(parsed?.lockedUntil) || 0);
+          if (lockedUntil > 0 && Date.now() >= lockedUntil) {
+            localStorage.removeItem(LOGIN_LOCK_KEY);
+            return { attempts: 0, lockedUntil: 0 };
+          }
+          return { attempts, lockedUntil };
+        } catch {
+          return { attempts: 0, lockedUntil: 0 };
+        }
+      }
+
+      function saveLockoutState(data) {
+        try {
+          localStorage.setItem(LOGIN_LOCK_KEY, JSON.stringify({
+            attempts: Math.max(0, parseInt(data.attempts, 10) || 0),
+            lockedUntil: Math.max(0, Number(data.lockedUntil) || 0)
+          }));
+        } catch {}
+      }
+
+      function resetLockout() {
+        try { localStorage.removeItem(LOGIN_LOCK_KEY); } catch {}
+        stopLockoutTicker();
+      }
+
+      function getRemainingLockMs() {
+        const lock = getLockoutState();
+        return lock.lockedUntil > Date.now() ? (lock.lockedUntil - Date.now()) : 0;
+      }
+
+      function formatCountdown(ms) {
+        const totalSec = Math.max(0, Math.ceil(ms / 1000));
+        const mins = Math.floor(totalSec / 60);
+        const secs = totalSec % 60;
+        return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+      }
+
+      function recordFailedLogin() {
+        const cur = getLockoutState();
+        const attempts = cur.attempts + 1;
+        let lockedUntil = cur.lockedUntil;
+        if (attempts >= MAX_LOGIN_ATTEMPTS) {
+          lockedUntil = Date.now() + LOCKOUT_DURATION_MS;
+        }
+        const next = { attempts, lockedUntil };
+        saveLockoutState(next);
+        return next;
+      }
+
+      function stopLockoutTicker() {
+        if (lockoutTimerId !== null) {
+          clearInterval(lockoutTimerId);
+          lockoutTimerId = null;
+        }
+      }
+
+      function syncLockoutTicker() {
+        const rem = getRemainingLockMs();
+        if (rem <= 0 || isAdminUser(ui.user)) {
+          stopLockoutTicker();
+          return;
+        }
+        if (lockoutTimerId !== null) return;
+
+        lockoutTimerId = setInterval(() => {
+          const left = getRemainingLockMs();
+          if (left <= 0) {
+            resetLockout();
+            if (!isAdminUser(ui.user)) render();
+            return;
+          }
+          const formatted = formatCountdown(left);
+          const cdEl = document.getElementById('lockout-countdown');
+          const btnEl = document.getElementById('login-submit-btn');
+          if (cdEl) cdEl.textContent = formatted;
+          if (btnEl) btnEl.textContent = `Terkunci (${formatted})`;
+        }, 1000);
+      }
+
+      // ==========================================================
+      // LAPISAN 3: HELPER AUTO-LOGOUT IDLE (30 MENIT)
+      // ==========================================================
+      const IDLE_EVENTS = ['mousemove', 'mousedown', 'keydown', 'scroll', 'touchstart', 'click'];
+      let lastActivityAt = Date.now();
+      let idleIntervalId = null;
+      let idleListenersBound = false;
+      let isIdleLoggingOut = false;
+
+      function markActivity() {
+        const now = Date.now();
+        if (now - lastActivityAt > 2000) {
+          lastActivityAt = now;
+        }
+      }
+
+      async function checkIdleTimeout() {
+        if (!isAdminUser(ui.user) || isIdleLoggingOut) return;
+        if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) {
+          isIdleLoggingOut = true;
+          stopIdleMonitor();
+          if (sb) {
+            try { await sb.auth.signOut(); } catch {}
+          }
+          ui.user = null;
+          state = getDefaultState();
+          render();
+          toast('Sesi berakhir otomatis karena tidak aktif selama 30 menit. Silakan masuk kembali.', 'warning');
+          isIdleLoggingOut = false;
+        }
+      }
+
+      function onVisibilityChange() {
+        if (document.visibilityState === 'visible') {
+          checkIdleTimeout();
+        }
+      }
+
+      function startIdleMonitor() {
+        lastActivityAt = Date.now();
+        if (!idleListenersBound) {
+          IDLE_EVENTS.forEach(evt => window.addEventListener(evt, markActivity, { passive: true }));
+          document.addEventListener('visibilitychange', onVisibilityChange);
+          idleListenersBound = true;
+        }
+        if (idleIntervalId === null) {
+          idleIntervalId = setInterval(checkIdleTimeout, IDLE_CHECK_INTERVAL_MS);
+        }
+      }
+
+      function stopIdleMonitor() {
+        if (idleIntervalId !== null) {
+          clearInterval(idleIntervalId);
+          idleIntervalId = null;
+        }
+        if (idleListenersBound) {
+          IDLE_EVENTS.forEach(evt => window.removeEventListener(evt, markActivity));
+          document.removeEventListener('visibilitychange', onVisibilityChange);
+          idleListenersBound = false;
+        }
+      }
+
+      // ==========================================================
+      // DATA & HELPER SUPABASE (TIDAK DIUBAH)
+      // ==========================================================
       function getDefaultState() {
         return {
           settings: {
@@ -357,6 +566,8 @@
           ui.theme = getTheme();
           applyTheme(ui.theme);
           if (ui.tab !== 'rates' && ui.tab !== 'qris') render();
+        } else if (e.key === LOGIN_LOCK_KEY && !isAdminUser(ui.user)) {
+          render();
         }
       });
 
@@ -418,6 +629,12 @@
 
       function renderLogin() {
         const isDark = ui.theme === 'dark';
+        const lock = getLockoutState();
+        const remMs = getRemainingLockMs();
+        const isLocked = remMs > 0;
+        const countdownText = formatCountdown(remMs);
+        const attemptsLeft = Math.max(0, MAX_LOGIN_ATTEMPTS - lock.attempts);
+
         return `
           <div class="min-h-screen flex items-center justify-center p-4 relative">
             <button type="button" onclick="admin.toggleTheme()" class="fixed top-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm">
@@ -434,17 +651,30 @@
                 <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Admin Panel ${esc(state.settings.studioName || 'ZeroRev')}</h1>
                 <p class="text-xs text-slate-500 dark:text-slate-400">Masuk dengan akun admin Supabase untuk mengelola pesanan, tarif, dan QRIS.</p>
               </div>
+
+              ${isLocked ? `
+                <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-center space-y-1">
+                  <div class="text-xs font-extrabold text-rose-700 dark:text-rose-300">Login Dikunci Sementara</div>
+                  <p class="text-[11px] text-rose-600 dark:text-rose-400">Terlalu banyak percobaan gagal (${MAX_LOGIN_ATTEMPTS}×). Silakan tunggu:</p>
+                  <div id="lockout-countdown" class="text-xl font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">${countdownText}</div>
+                </div>
+              ` : (lock.attempts > 0 ? `
+                <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-700 dark:text-amber-300 text-center">
+                  Percobaan gagal: ${lock.attempts}/${MAX_LOGIN_ATTEMPTS} (sisa ${attemptsLeft} kesempatan sebelum terkunci 15 menit).
+                </div>
+              ` : '')}
+
               <form onsubmit="admin.login(event)" class="space-y-3.5">
                 <div>
                   <label for="admin-email-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Admin</label>
-                  <input id="admin-email-input" name="email" type="email" required autocomplete="username" value="${esc(ADMIN_EMAIL)}" placeholder="2503009@itg.ac.id" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="admin-email-input" name="email" type="email" required autocomplete="username" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan email admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed" />
                 </div>
                 <div>
                   <label for="admin-password-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kata Sandi</label>
-                  <input id="admin-password-input" name="password" type="password" required autocomplete="current-password" placeholder="Masukkan kata sandi admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="admin-password-input" name="password" type="password" required autocomplete="current-password" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan kata sandi admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed" />
                 </div>
-                <button type="submit" ${ui.loginBusy ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
-                  ${ui.loginBusy ? 'Memverifikasi...' : 'Masuk Dashboard'}
+                <button id="login-submit-btn" type="submit" ${ui.loginBusy || isLocked ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition tabular-nums disabled:opacity-60 disabled:cursor-not-allowed">
+                  ${isLocked ? `Terkunci (${countdownText})` : (ui.loginBusy ? 'Memverifikasi...' : 'Masuk Dashboard')}
                 </button>
               </form>
               <div class="text-center">
@@ -834,8 +1064,12 @@
         const root = document.getElementById('admin-root');
         if (!ui.authReady) {
           root.innerHTML = renderLoadingScreen();
+        } else if (isAdminUser(ui.user)) {
+          stopLockoutTicker();
+          root.innerHTML = renderDashboard();
         } else {
-          root.innerHTML = isAdminUser(ui.user) ? renderDashboard() : renderLogin();
+          root.innerHTML = renderLogin();
+          syncLockoutTicker();
         }
       }
 
@@ -848,16 +1082,21 @@
         async login(e) {
           e.preventDefault();
           if (ui.loginBusy) return;
+
+          const remMs = getRemainingLockMs();
+          if (remMs > 0) {
+            toast(`Login sedang dikunci. Tunggu ${formatCountdown(remMs)} lagi.`, 'warning');
+            render();
+            return;
+          }
+
           if (!sb) {
             return toast('Library Supabase gagal dimuat. Cek koneksi internet kamu.', 'error');
           }
+
           const fd = new FormData(e.target);
           const email = String(fd.get('email') || '').trim().toLowerCase();
           const password = String(fd.get('password') || '');
-
-          if (email !== ADMIN_EMAIL) {
-            return toast(`Hanya akun admin ${ADMIN_EMAIL} yang diizinkan masuk.`, 'error');
-          }
 
           ui.loginBusy = true;
           render();
@@ -865,22 +1104,34 @@
           try {
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
             if (error) throw error;
+
+            // Lapisan 3: Verifikasi ketat email admin setelah login Supabase Auth
             if (!isAdminUser(data?.user)) {
-              await sb.auth.signOut();
+              await sb.auth.signOut().catch(() => {});
               throw new Error('Akun ini tidak memiliki hak akses admin.');
             }
+
+            resetLockout();
             ui.user = data.user;
+            startIdleMonitor();
             toast('Berhasil masuk ke Admin Panel!');
             await loadAllData();
           } catch (err) {
             console.error('Login admin gagal:', err);
-            toast(`Gagal masuk: ${err.message || 'Email atau kata sandi salah.'}`, 'error');
+            const nextLock = recordFailedLogin();
+            if (nextLock.lockedUntil > Date.now()) {
+              toast('Login dikunci selama 15 menit karena 3 kali percobaan gagal berturut-turut.', 'error');
+            } else {
+              const sisa = Math.max(0, MAX_LOGIN_ATTEMPTS - nextLock.attempts);
+              toast(`Email atau kata sandi salah. Sisa percobaan: ${sisa}×.`, 'error');
+            }
           } finally {
             ui.loginBusy = false;
             render();
           }
         },
         async logout() {
+          stopIdleMonitor();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
@@ -1219,23 +1470,33 @@
           if (session?.user && isAdminUser(session.user)) {
             ui.user = session.user;
             ui.authReady = true;
+            startIdleMonitor();
             await loadAllData();
           } else {
             if (session?.user) {
               await sb.auth.signOut().catch(() => {});
             }
+            stopIdleMonitor();
             ui.user = null;
             ui.authReady = true;
             render();
           }
         } catch (err) {
           console.error('Gagal memeriksa sesi:', err);
+          stopIdleMonitor();
           ui.authReady = true;
           render();
         }
 
         sb.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT') {
+            stopIdleMonitor();
+            ui.user = null;
+            state = getDefaultState();
+            render();
+          } else if (session?.user && !isAdminUser(session.user)) {
+            stopIdleMonitor();
+            sb.auth.signOut().catch(() => {});
             ui.user = null;
             state = getDefaultState();
             render();
