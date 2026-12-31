@@ -47,7 +47,7 @@
       background-color: #F8FAFC;
       color: #0F172A;
       margin: 0;
-      transition: background-color 0.22s ease, color 0.22s ease;
+      transition: background-color 0.2s ease, color 0.2s ease;
       -webkit-font-smoothing: antialiased;
     }
     html.dark body {
@@ -63,21 +63,10 @@
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
-    /* Smooth View & Card Transitions (Anti-Flicker) */
-    .fade-in {
-      animation: softFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    @keyframes softFadeIn {
-      from { opacity: 0.01; transform: translateY(5px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
-
+    /* Transisi properti CSS standar (anti-flicker untuk kartu layanan, kertas & kalkulator) */
     .bento-card {
       border-radius: 1rem;
-      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-                  border-color 0.2s ease,
-                  box-shadow 0.2s ease,
-                  background-color 0.2s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     }
     .bento-interactive:hover {
       transform: translateY(-2px);
@@ -87,22 +76,59 @@
     }
 
     .chip-transition {
-      transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
-                  color 0.2s ease,
-                  border-color 0.2s ease,
-                  box-shadow 0.2s ease,
-                  transform 0.15s ease;
+      transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
     }
     .chip-transition:active {
       transform: scale(0.97);
     }
 
-    /* Smooth Expand / Collapse Accordion for Activity Logs */
+    /* Animasi masuk ringan HANYA untuk perpindahan tab utama (opacity 0.9 -> 1, 150ms) */
+    @keyframes mainTabFadeIn {
+      from { opacity: 0.9; }
+      to { opacity: 1; }
+    }
+    #app-view.tab-switching {
+      animation: mainTabFadeIn 150ms ease-out both;
+    }
+
+    /* Animasi khusus toast & modal (tidak menyentuh #app-view) */
+    @keyframes overlayPopIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .overlay-in {
+      animation: overlayPopIn 180ms ease-out both;
+    }
+
+    /* Titik indikator live (pulse-dot) berdenyut halus tanpa re-render kartu */
+    @keyframes pulseDotSoft {
+      0% { transform: scale(1); opacity: 0.75; }
+      75%, 100% { transform: scale(2.1); opacity: 0; }
+    }
+    .pulse-dot {
+      position: relative;
+      display: inline-flex;
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background-color: #10B981;
+      flex-shrink: 0;
+    }
+    .pulse-dot::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #34D399;
+      animation: pulseDotSoft 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+    }
+
+    /* Akordeon buka/tutup mulus untuk Catatan Aktivitas */
     .logs-accordion {
       display: grid;
       grid-template-rows: 0fr;
       opacity: 0;
-      transition: grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+      transition: grid-template-rows 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
     }
     .logs-accordion.is-open {
       grid-template-rows: 1fr;
@@ -112,15 +138,10 @@
       overflow: hidden;
     }
     .chevron-rotate {
-      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: transform 0.22s ease;
     }
     .chevron-rotate.is-open {
       transform: rotate(180deg);
-    }
-
-    /* Tracking Cards Soft Crossfade */
-    .cards-fade {
-      transition: opacity 0.18s ease;
     }
   </style>
 </head>
@@ -334,13 +355,17 @@
         return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
       }
 
-      function pulseDotHtml(sizeClass = 'h-2 w-2') {
-        return `
-          <span class="relative inline-flex ${sizeClass} shrink-0" aria-hidden="true">
-            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex rounded-full ${sizeClass} bg-emerald-500"></span>
-          </span>
-        `;
+      function pulseDotHtml() {
+        return `<span class="pulse-dot" aria-hidden="true"></span>`;
+      }
+
+      // Animasi ringan 150ms khusus perpindahan tab utama
+      function triggerMainTabTransition() {
+        const appView = document.getElementById('app-view');
+        if (!appView) return;
+        appView.classList.remove('tab-switching');
+        void appView.offsetWidth;
+        appView.classList.add('tab-switching');
       }
 
       function getDefaultConfig() {
@@ -578,7 +603,7 @@
           warning: 'bg-amber-600 text-white border-amber-400',
           error: 'bg-rose-600 text-white border-rose-400'
         };
-        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold overlay-in ${map[type] || map.success}`;
         el.textContent = message;
         root.appendChild(el);
         setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3400);
@@ -623,7 +648,7 @@
         const showPulse = stageNeedsPulse(stage);
         return `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(stage)}">
-            ${showPulse ? pulseDotHtml('h-2 w-2') : ''}
+            ${showPulse ? pulseDotHtml() : ''}
             <span>${esc(stage)}</span>
           </span>
         `;
@@ -719,6 +744,15 @@
 
       applyTheme(ui.theme);
 
+      const appViewEl = document.getElementById('app-view');
+      if (appViewEl) {
+        appViewEl.addEventListener('animationend', (e) => {
+          if (e.animationName === 'mainTabFadeIn') {
+            appViewEl.classList.remove('tab-switching');
+          }
+        });
+      }
+
       window.addEventListener('keydown', (e) => {
         if (e.key === 'Escape' && ui.qrisZoomOpen) closeQrisZoom();
       });
@@ -761,40 +795,6 @@
         }
       }
 
-      async function loadMyOrders(silent = false) {
-        if (!sb) {
-          if (!silent) toast('Library Supabase gagal dimuat. Cek koneksi internet kamu.', 'error');
-          return;
-        }
-        const ids = loadMyOrderIds();
-        if (!ids.length) {
-          ui.myOrders = [];
-          ui.trackingLoading = false;
-          const wrap = document.getElementById('tracking-list-wrap');
-          if (wrap) wrap.innerHTML = renderTrackingListHtml();
-          return;
-        }
-
-        ui.trackingLoading = true;
-        const wrapBefore = document.getElementById('tracking-list-wrap');
-        if (wrapBefore) wrapBefore.innerHTML = renderTrackingListHtml();
-
-        try {
-          const { data, error } = await sb.rpc('get_orders_by_ids', { p_ids: ids });
-          if (error) throw error;
-          const rows = Array.isArray(data) ? data.map(mapOrder).filter(Boolean) : [];
-          ui.myOrders = rows;
-          rows.forEach(o => { state.ordersById[o.id] = o; });
-        } catch (err) {
-          console.error('Gagal memuat pesanan perangkat:', err);
-          if (!silent) toast(`Gagal memuat riwayat pesanan: ${err.message || 'kesalahan jaringan'}`, 'error');
-        } finally {
-          ui.trackingLoading = false;
-          const wrapAfter = document.getElementById('tracking-list-wrap');
-          if (wrapAfter) wrapAfter.innerHTML = renderTrackingListHtml();
-        }
-      }
-
       async function performTrackSearch(rawQuery, options = {}) {
         const q = String(rawQuery || '').trim();
         if (!q) {
@@ -833,7 +833,6 @@
           ui.trackResults = rows;
           rows.forEach(o => { state.ordersById[o.id] = o; });
 
-          // Simpan otomatis kode order yang berhasil dilacak ke localStorage
           if (rows.length > 0 && !isWaSearchQuery(q)) {
             rows.slice().reverse().forEach(o => rememberMyOrderId(o.id));
           } else if (rows.length === 1) {
@@ -1015,7 +1014,7 @@
         return lines.filter(Boolean).join('\n');
       }
 
-      // HEADER (Persistent DOM update to prevent tab flicker)
+      // HEADER (Persistent DOM update agar tidak berkedip saat pindah tab)
       function renderHeader() {
         const name = state.settings.studioName || 'ZeroRev';
         const isDark = ui.theme === 'dark';
@@ -1032,7 +1031,7 @@
           headerEl.innerHTML = `
             <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
               <div class="h-16 flex items-center justify-between gap-2.5">
-                <button onclick="app.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+                <button onclick="app.setTab('home', true)" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
                   <div class="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
                     <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
@@ -1048,8 +1047,8 @@
 
                 <div class="flex items-center gap-2 shrink-0">
                   <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
-                    ${pulseDotHtml('h-2 w-2')}
-                    <span class="hidden xs:inline sm:inline">Layanan Aktif</span>
+                    ${pulseDotHtml()}
+                    <span class="hidden sm:inline">Layanan Aktif</span>
                     <span class="sm:hidden">Aktif</span>
                   </span>
                   <button id="header-theme-btn" type="button" onclick="app.toggleTheme()" title="Ganti Tema Terang / Gelap" class="chip-transition inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"></button>
@@ -1058,7 +1057,7 @@
 
               <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
                 ${navItems.map(t => `
-                  <button type="button" data-nav-tab="${t.key}" onclick="app.setTab('${t.key}')" class="chip-transition whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold">${t.label}</button>
+                  <button type="button" data-nav-tab="${t.key}" onclick="app.setTab('${t.key}', true)" class="chip-transition whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold">${t.label}</button>
                 `).join('')}
               </nav>
             </div>
@@ -1092,14 +1091,13 @@
         const name = state.settings.studioName || 'ZeroRev';
         const waUrl = `https://wa.me/${getAdminWa()}?text=${encodeURIComponent(`Halo admin ${name}, saya mau tanya jasa perapian dokumen.`)}`;
         el.innerHTML = `
-          <div class="space-y-6 fade-in">
-            <!-- BENTO HERO ROW -->
+          <div class="space-y-6">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
               <section class="lg:col-span-8 bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-9 shadow-sm flex flex-col justify-between gap-6">
                 <div class="space-y-4">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
-                      ${pulseDotHtml('h-2 w-2')}
+                      ${pulseDotHtml()}
                       <span>Layanan Aktif • Menerima Pesanan</span>
                     </span>
                     <span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
@@ -1114,10 +1112,10 @@
                   </p>
                 </div>
                 <div class="flex flex-wrap items-center gap-3 pt-1">
-                  <button type="button" onclick="app.setTab('order')" class="chip-transition px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-sm font-extrabold shadow-sm shadow-indigo-600/20">
+                  <button type="button" onclick="app.setTab('order', true)" class="chip-transition px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-sm font-extrabold shadow-sm shadow-indigo-600/20">
                     Mulai Pesan &amp; Hitung Harga →
                   </button>
-                  <button type="button" onclick="app.setTab('tracking')" class="chip-transition px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 text-sm font-bold">
+                  <button type="button" onclick="app.setTab('tracking', true)" class="chip-transition px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 text-sm font-bold">
                     Lacak Pesanan
                   </button>
                 </div>
@@ -1149,7 +1147,6 @@
               </div>
             </div>
 
-            <!-- KATALOG LAYANAN BENTO GRID -->
             <section class="space-y-4">
               <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
                 <div>
@@ -1180,7 +1177,7 @@
         `;
       }
 
-      // 2. KALKULATOR & FORM ORDER (Bento Grid + Standout Summary Card)
+      // 2. KALKULATOR & FORM ORDER
       function renderOrderSidebar(pricing) {
         const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
         const hasTotal = pricing.total > 0;
@@ -1217,7 +1214,6 @@
                 <span class="text-2xl sm:text-[26px] font-extrabold text-slate-950 dark:text-white tabular-nums tracking-tight">${formatRp(pricing.total)}</span>
               </div>
 
-              <!-- Highlight DP 50% + Tombol Salin Nominal 1-Klik -->
               <div class="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/45 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2.5">
                 <div class="flex items-center justify-between gap-2">
                   <div class="min-w-0">
@@ -1306,7 +1302,7 @@
 
         if (calc.step === 'service') {
           stepBody = `
-            <div class="space-y-6 fade-in">
+            <div class="space-y-6">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Pilih Layanan Utama</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Pilih jenis dokumen yang ingin dirapikan untuk membuka pengaturan jumlah &amp; langkah berikutnya.</p>
@@ -1345,7 +1341,7 @@
               </div>
 
               ${meta ? `
-                <div id="qty-reveal-box" class="bento-card p-5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4 fade-in">
+                <div id="qty-reveal-box" class="bento-card p-5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <label for="calc-qty" class="block text-sm font-extrabold text-slate-950 dark:text-white">Jumlah ${esc(meta.unitLabel)}</label>
@@ -1375,7 +1371,7 @@
 
         if (calc.step === 'paper') {
           stepBody = `
-            <div class="space-y-6 fade-in">
+            <div class="space-y-6">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">${isPpt ? 'Rasio Slide Presentasi' : 'Ukuran Kertas'}</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
@@ -1431,7 +1427,7 @@
                   ← Kembali
                 </button>
                 ${calc.paperSelected ? `
-                  <button id="paper-next-btn" type="button" onclick="app.goToStep('addons')" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm fade-in">
+                  <button id="paper-next-btn" type="button" onclick="app.goToStep('addons')" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm">
                     Lanjut ke Add-on →
                   </button>
                 ` : `
@@ -1449,7 +1445,7 @@
             : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700';
 
           stepBody = `
-            <div class="space-y-6 fade-in">
+            <div class="space-y-6">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Add-on &amp; Kebutuhan Khusus</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Opsional — aktifkan fitur tambahan yang diperlukan atau langsung lanjut jika tidak perlu.</p>
@@ -1469,7 +1465,7 @@
                       <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(pnRate)}/hal</span>
                     </label>
                     ${a.pageNumber ? `
-                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70">
                         <div class="flex items-center gap-2 text-xs">
                           <label for="addon-pn-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah halaman:</label>
                           <input id="addon-pn-qty" type="number" min="1" value="${a.pageNumberQty}" oninput="app.setAddonNumber('pageNumberQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
@@ -1492,7 +1488,7 @@
                       <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonMendeleyPer10)}/10 ref</span>
                     </label>
                     ${a.mendeley ? `
-                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70">
                         <div class="flex items-center gap-2 text-xs">
                           <label for="addon-ref-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah referensi:</label>
                           <input id="addon-ref-qty" type="number" min="1" value="${a.mendeleyRefs}" oninput="app.setAddonNumber('mendeleyRefs', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
@@ -1526,7 +1522,7 @@
                     <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonBaganPerItem)}/item</span>
                   </label>
                   ${a.bagan ? `
-                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70">
                       <div class="flex items-center gap-2 text-xs">
                         <label for="addon-bg-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah bagan:</label>
                         <input id="addon-bg-qty" type="number" min="1" value="${a.baganQty}" oninput="app.setAddonNumber('baganQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
@@ -1564,7 +1560,7 @@
                     <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonOlahDataPerModul)}/${esc(ADDON_META.olahData.unitLabel)}</span>
                   </label>
                   ${a.olahData ? `
-                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70">
                       <div class="flex items-center gap-2 text-xs">
                         <label for="addon-od-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah modul:</label>
                         <input id="addon-od-qty" type="number" min="1" value="${a.olahDataQty}" oninput="app.setAddonNumber('olahDataQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
@@ -1630,7 +1626,7 @@
             ? 'Laporan Praktikum'
             : (calc.serviceKey === 'tb' ? 'Laporan Tugas Besar' : 'Formulir LP Tulis');
           stepBody = `
-            <form onsubmit="app.submitOrder(event)" class="space-y-6 fade-in">
+            <form onsubmit="app.submitOrder(event)" class="space-y-6">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Data Pemesanan &amp; Dokumen</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Lengkapi data pesanan di bawah. Setelah selesai, halaman <b>Pembayaran QRIS</b> dan tombol kirim detail ke WhatsApp akan langsung terbuka.</p>
@@ -1655,7 +1651,7 @@
                 </div>
 
                 ${needsFormatUpload ? `
-                  <div class="sm:col-span-2 bento-card p-4 sm:p-5 bg-indigo-50/55 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5 fade-in">
+                  <div class="sm:col-span-2 bento-card p-4 sm:p-5 bg-indigo-50/55 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5">
                     <div>
                       <div class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
                       <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5 leading-relaxed">
@@ -1723,7 +1719,7 @@
         }
 
         el.innerHTML = `
-          <div class="space-y-5 fade-in">
+          <div class="space-y-5">
             ${renderOrderStepTabs()}
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
               <div class="lg:col-span-8 bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm">
@@ -1737,7 +1733,7 @@
         `;
       }
 
-      // 3. TRACKING ORDER (Privat, Riwayat localStorage, Filter Smooth, Logs Expand/Collapse)
+      // 3. TRACKING ORDER (Privat, Riwayat localStorage, Filter Multi-Order, Akordeon Aktivitas)
       function renderTrackingHistoryHtml() {
         const ids = loadMyOrderIds().slice(0, MAX_HISTORY_CHIPS);
         if (!ids.length) return '';
@@ -1780,7 +1776,7 @@
         return allOrders;
       }
 
-      function renderTrackingCardsHtml(orders, activeFilter, isMulti) {
+      function renderTrackingCardsHtml(orders, activeFilter) {
         if (!orders.length) {
           return `
             <div class="bento-card bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-7 text-center space-y-3">
@@ -1806,7 +1802,6 @@
 
           const reversedLogs = Array.isArray(o.logs) ? o.logs.slice().reverse() : [];
           const domKey = safeDomKey(o.id);
-          // Default terlipat (collapsed) agar layar ringkas; jika user sudah membuka, pertahankan statusnya
           const isLogsExpanded = Boolean(ui.expandedLogs[o.id]);
           const latestLog = reversedLogs[0] || null;
 
@@ -1939,7 +1934,6 @@
         const isSearchMode = Array.isArray(ui.trackResults);
         const q = String(ui.lastSearchedQuery || ui.trackingSearch || '').trim();
 
-        // Default: Sembunyikan daftar pesanan umum demi privasi
         if (!isSearchMode) {
           const hasLocalHistory = loadMyOrderIds().length > 0;
           return `
@@ -1957,7 +1951,7 @@
                 Demi privasi pelanggan, daftar pesanan tidak ditampilkan secara publik.${hasLocalHistory ? ' Anda juga bisa langsung memilih kode order dari riwayat perangkat di atas.' : ' Contoh kode order: ZR-2608.'}
               </p>
               <div class="pt-1">
-                <button type="button" onclick="app.setTab('order')" class="chip-transition inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs">
+                <button type="button" onclick="app.setTab('order', true)" class="chip-transition inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs">
                   + Buat Pesanan Baru
                 </button>
               </div>
@@ -1978,7 +1972,7 @@
               </p>
               <div class="flex flex-wrap justify-center gap-2 pt-1">
                 <button type="button" onclick="app.clearTrackSearch()" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">Hapus Pencarian</button>
-                <button type="button" onclick="app.setTab('order')" class="chip-transition inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
+                <button type="button" onclick="app.setTab('order', true)" class="chip-transition inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
                   Buat Pesanan Baru
                 </button>
               </div>
@@ -2029,8 +2023,8 @@
         return `
           <div class="space-y-4">
             ${searchBanner}
-            <div id="tracking-cards-wrap" class="cards-fade space-y-4">
-              ${renderTrackingCardsHtml(orders, activeFilter, isMulti)}
+            <div id="tracking-cards-wrap" class="space-y-4">
+              ${renderTrackingCardsHtml(orders, activeFilter)}
             </div>
           </div>
         `;
@@ -2038,7 +2032,7 @@
 
       function renderTracking(el) {
         el.innerHTML = `
-          <div class="space-y-5 fade-in max-w-4xl mx-auto">
+          <div class="space-y-5 max-w-4xl mx-auto">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
                 <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Tracking Order</h1>
@@ -2064,17 +2058,17 @@
         `;
       }
 
-      // 4. PEMBAYARAN QRIS (Bento Grid + Standout QRIS Card)
+      // 4. PEMBAYARAN QRIS
       function renderPayment(el) {
         const order = state.ordersById[ui.activePaymentOrderId];
         if (!order) {
           el.innerHTML = `
-            <div class="max-w-xl mx-auto bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 fade-in shadow-sm">
+            <div class="max-w-xl mx-auto bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 shadow-sm">
               <h1 class="text-lg font-extrabold text-slate-950 dark:text-white">Pesanan Tidak Ditemukan</h1>
               <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Silakan pilih pesanan dari halaman Tracking Order atau buat pesanan baru.</p>
               <div class="flex flex-wrap justify-center gap-2">
-                <button type="button" onclick="app.setTab('tracking')" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Tracking Order</button>
-                <button type="button" onclick="app.setTab('order')" class="chip-transition px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Buat Pesanan</button>
+                <button type="button" onclick="app.setTab('tracking', true)" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Tracking Order</button>
+                <button type="button" onclick="app.setTab('order', true)" class="chip-transition px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Buat Pesanan</button>
               </div>
             </div>
           `;
@@ -2098,9 +2092,9 @@
         const formatFiles = normalizeFormatFiles(order.formatFile);
 
         el.innerHTML = `
-          <div class="space-y-5 fade-in">
+          <div class="space-y-5">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onclick="app.setTab('tracking')" class="chip-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
+              <button type="button" onclick="app.setTab('tracking', true)" class="chip-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                 ← Kembali ke Tracking
               </button>
               <div class="flex flex-wrap items-center gap-2 text-xs">
@@ -2277,7 +2271,7 @@
 
         const modal = document.getElementById('qris-zoom-modal');
         modal.innerHTML = `
-          <div class="relative w-full max-w-[94vw] sm:max-w-[780px] bg-slate-900 border border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4 fade-in" onclick="event.stopPropagation()">
+          <div class="relative w-full max-w-[94vw] sm:max-w-[780px] bg-slate-900 border border-slate-700 rounded-3xl p-4 sm:p-6 shadow-2xl space-y-4 overlay-in" onclick="event.stopPropagation()">
             <div class="flex items-center justify-between gap-3">
               <div class="min-w-0">
                 <div class="text-sm sm:text-base font-extrabold text-white truncate">${esc(merchantName)}</div>
@@ -2321,11 +2315,12 @@
       }
 
       window.app = {
-        async setTab(tab) {
+        async setTab(tab, animateTab = false) {
           if (ui.view === tab) return;
           ui.view = tab;
           window.scrollTo({ top: 0, behavior: 'smooth' });
           render();
+          if (animateTab) triggerMainTabTransition();
           if (tab === 'tracking') {
             if (Array.isArray(ui.trackResults) && ui.lastSearchedQuery.trim()) {
               await performTrackSearch(ui.lastSearchedQuery, { preserveFilter: true });
@@ -2365,6 +2360,7 @@
           ui.view = 'order';
           window.scrollTo({ top: 0, behavior: 'smooth' });
           render();
+          triggerMainTabTransition();
           setTimeout(() => {
             document.getElementById('qty-reveal-box')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
           }, 80);
@@ -2703,7 +2699,6 @@
           if (ui.trackFilter === nextFilter) return;
           ui.trackFilter = nextFilter;
 
-          // Transisi chip halus tanpa merender ulang bar filter (anti-flicker)
           const filterBar = document.getElementById('tracking-filter-bar');
           if (filterBar) {
             filterBar.querySelectorAll('[data-track-filter]').forEach(btn => {
@@ -2728,14 +2723,7 @@
             if (metaEl) {
               metaEl.textContent = `Menampilkan ${filtered.length}${filtered.length !== allOrders.length ? ` dari ${allOrders.length}` : ''} pesanan untuk "${q}"${isMulti ? ' • Urut terbaru' : ''}`;
             }
-
-            cardsWrap.style.opacity = '0.35';
-            requestAnimationFrame(() => {
-              cardsWrap.innerHTML = renderTrackingCardsHtml(filtered, nextFilter, isMulti);
-              requestAnimationFrame(() => {
-                cardsWrap.style.opacity = '1';
-              });
-            });
+            cardsWrap.innerHTML = renderTrackingCardsHtml(filtered, nextFilter);
           } else {
             const wrap = document.getElementById('tracking-list-wrap');
             if (wrap) wrap.innerHTML = renderTrackingListHtml();
@@ -2746,7 +2734,6 @@
           const nextOpen = !ui.expandedLogs[orderId];
           ui.expandedLogs[orderId] = nextOpen;
 
-          // Update akordeon in-place tanpa flicker
           const domKey = safeDomKey(orderId);
           const bodyEl = document.getElementById(`logs-body-${domKey}`);
           const chevronEl = document.getElementById(`logs-chevron-${domKey}`);
@@ -2904,6 +2891,7 @@
           ui.view = 'order';
           window.scrollTo({ top: 0, behavior: 'smooth' });
           render();
+          triggerMainTabTransition();
         }
       };
 
