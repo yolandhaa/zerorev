@@ -407,8 +407,34 @@
         return { settings: mergedSettings, rates: mergedRates };
       }
 
+      function normalizeFormatFiles(val) {
+        if (!val) return [];
+        let parsed = val;
+        if (typeof val === 'string') {
+          try { parsed = JSON.parse(val); } catch { return []; }
+        }
+        if (Array.isArray(parsed)) {
+          return parsed.filter(f => f && typeof f === 'object' && (f.name || f.url || f.publicUrl || f.dataUrl));
+        }
+        if (typeof parsed === 'object' && (parsed.name || parsed.url || parsed.publicUrl || parsed.dataUrl)) {
+          return [parsed];
+        }
+        return [];
+      }
+
       function mapOrder(row) {
         if (!row || typeof row !== 'object') return null;
+        const rawFormatFile = row.format_file !== undefined ? row.format_file : row.formatFile;
+        let parsedFormatFile = null;
+        if (rawFormatFile && typeof rawFormatFile === 'object') {
+          parsedFormatFile = rawFormatFile;
+        } else if (typeof rawFormatFile === 'string') {
+          try {
+            const p = JSON.parse(rawFormatFile);
+            if (p && typeof p === 'object') parsedFormatFile = p;
+          } catch {}
+        }
+
         return {
           id: String(row.id || ''),
           createdAt: row.created_at || row.createdAt || '',
@@ -426,7 +452,7 @@
           addonsSummary: row.addons_summary ?? row.addonsSummary ?? '',
           pricingLines: Array.isArray(row.pricing_lines) ? row.pricing_lines : (Array.isArray(row.pricingLines) ? row.pricingLines : []),
           deadline: row.deadline || '',
-          formatFile: (row.format_file && typeof row.format_file === 'object') ? row.format_file : ((row.formatFile && typeof row.formatFile === 'object') ? row.formatFile : null),
+          formatFile: parsedFormatFile,
           driveLink: row.drive_link ?? row.driveLink ?? '',
           groupSplit: Math.max(1, parseInt(row.group_split ?? row.groupSplit, 10) || 1),
           subtotal: Math.round(Number(row.subtotal) || 0),
@@ -816,8 +842,7 @@
           const isDoneOrCancel = o.stage === 'Selesai & File Terkirim' || o.stage === 'Dibatalkan';
           const isBusy = ui.busyOrderId === o.id;
           const driveHref = safeHref(o.driveLink);
-          const fileHref = safeFormatFileUrl(o.formatFile);
-          const isExternalFile = fileHref.startsWith('http');
+          const formatFiles = normalizeFormatFiles(o.formatFile);
           const waDigits = normalizeWa(o.clientWa);
           const waClientUrl = waDigits ? `https://wa.me/${waDigits}?text=${encodeURIComponent(`Halo ${o.clientName}, terkait pesanan *${o.id}* (${o.title}) di ${state.settings.studioName || 'ZeroRev'}, status saat ini: *${o.stage}*.`)}` : '';
           const maxRev = Number(o.maxRevisions || state.settings.maxRevisions) || 4;
@@ -861,16 +886,36 @@
                 </div>
               </div>
 
-              ${(o.formatFile?.name || o.driveLink) ? `
-                <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/70 space-y-1.5 text-xs">
-                  ${o.formatFile?.name ? `
-                    <div class="flex flex-wrap items-center justify-between gap-2">
-                      <span class="text-slate-700 dark:text-slate-200"><b>File Format:</b> ${esc(o.formatFile.name)} (${formatBytes(o.formatFile.size)})${o.formatFile.tooLarge ? ' — cek Drive/WA' : ''}</span>
-                      ${fileHref ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(o.formatFile.name)}"`} class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline">${isExternalFile ? 'Buka / Unduh File' : 'Unduh File'}</a>` : ''}
+              ${(formatFiles.length || o.driveLink) ? `
+                <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/70 space-y-2 text-xs">
+                  ${formatFiles.length ? `
+                    <div class="space-y-1.5">
+                      <div class="font-bold text-slate-700 dark:text-slate-200">
+                        File Format${formatFiles.length > 1 ? ` (${formatFiles.length} file)` : ''}:
+                      </div>
+                      <div class="space-y-1.5">
+                        ${formatFiles.map((f, idx) => {
+                          const fileName = String(f.name || `lampiran-${idx + 1}`);
+                          const fileHref = safeFormatFileUrl(f);
+                          const isExternalFile = fileHref.startsWith('http');
+                          const sizeLabel = (Number(f.size) > 0) ? ` (${formatBytes(f.size)})` : '';
+                          return `
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-indigo-200/60 dark:border-indigo-800/60">
+                              <span class="text-slate-700 dark:text-slate-200 min-w-0 break-all">
+                                <span class="font-bold">📄 File ${idx + 1}:</span> ${esc(fileName)}${sizeLabel}${f.tooLarge ? ' <span class="text-amber-700 dark:text-amber-400 font-semibold">— cek Drive/WA</span>' : ''}
+                              </span>
+                              ${fileHref
+                                ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(fileName)}"`} class="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-[11px] font-bold shrink-0 transition">${isExternalFile ? 'Buka / Unduh' : 'Unduh'}</a>`
+                                : (f.tooLarge ? `<span class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0">Cek Drive / WA</span>` : '')
+                              }
+                            </div>
+                          `;
+                        }).join('')}
+                      </div>
                     </div>
                   ` : ''}
                   ${o.driveLink ? `
-                    <div class="break-all text-slate-700 dark:text-slate-200">
+                    <div class="break-all text-slate-700 dark:text-slate-200 ${formatFiles.length ? 'pt-1.5 border-t border-indigo-200/60 dark:border-indigo-800/60' : ''}">
                       <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
                     </div>
                   ` : ''}
@@ -1307,9 +1352,11 @@
             const { error } = await sb.from('orders').delete().eq('id', orderId);
             if (error) throw error;
 
-            const fmtPath = o.formatFile?.path || extractStoragePathFromUrl(o.formatFile?.url, FORMAT_BUCKET);
-            if (fmtPath) {
-              sb.storage.from(FORMAT_BUCKET).remove([fmtPath]).catch(() => {});
+            const fmtPaths = normalizeFormatFiles(o.formatFile)
+              .map(f => f.path || extractStoragePathFromUrl(f.url || f.publicUrl, FORMAT_BUCKET))
+              .filter(Boolean);
+            if (fmtPaths.length) {
+              sb.storage.from(FORMAT_BUCKET).remove(fmtPaths).catch(() => {});
             }
 
             state.orders = state.orders.filter(x => x.id !== orderId);
