@@ -42,6 +42,7 @@
   </script>
 
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 
   <style>
     :root { color-scheme: light; }
@@ -158,6 +159,15 @@
         { key: 'Revisi Minor / Menunggu Pelunasan', short: 'Revisi / Sisa' },
         { key: 'Selesai & File Terkirim', short: 'Selesai' },
         { key: 'Dibatalkan', short: 'Dibatalkan' }
+      ];
+
+      const SERVICE_CATEGORIES = [
+        { key: 'makalah', label: 'Makalah', fullName: 'Makalah & Resume', color: '#6366F1' },
+        { key: 'laprak', label: 'Laprak', fullName: 'Laporan Praktikum (Laprak)', color: '#14B8A6' },
+        { key: 'tb', label: ['Tugas', 'Besar'], fullName: 'Laporan Tugas Besar (TB)', color: '#0EA5E9' },
+        { key: 'logbook', label: 'Logbook', fullName: 'Logbook', color: '#8B5CF6' },
+        { key: 'ppt', label: 'PPT', fullName: 'PPT Presentasi Kelompok', color: '#F59E0B' },
+        { key: 'formulir_lp', label: ['Formulir', 'LP Tulis'], fullName: 'Formulir LP Tulis', color: '#EC4899' }
       ];
 
       const sb = (window.supabase && typeof window.supabase.createClient === 'function')
@@ -285,6 +295,7 @@
         if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) {
           isIdleLoggingOut = true;
           stopIdleMonitor();
+          destroyCharts();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
@@ -484,11 +495,26 @@
       }
 
       const formatRp = (num) => 'Rp ' + Math.round(Number(num) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+      function formatRpCompact(val) {
+        const n = Number(val) || 0;
+        if (n === 0) return 'Rp 0';
+        if (n >= 1_000_000) {
+          const jt = n / 1_000_000;
+          return `Rp ${jt % 1 === 0 ? jt.toFixed(0) : jt.toFixed(1).replace('.', ',')} jt`;
+        }
+        if (n >= 1_000) {
+          const rb = n / 1_000;
+          return `Rp ${rb % 1 === 0 ? rb.toFixed(0) : rb.toFixed(1).replace('.', ',')} rb`;
+        }
+        return `Rp ${Math.round(n)}`;
+      }
       const esc = (str) => String(str ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[c]));
       const todayISO = () => {
         const d = new Date();
         return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
       };
+      const toLocalDateKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      const toLocalMonthKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
       const nowShortLabel = () => {
         const d = new Date();
         return `${d.getDate()} ${d.toLocaleDateString('id-ID', { month: 'short' })}, ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -587,7 +613,9 @@
         tab: 'orders',
         search: '',
         filterStage: 'ALL',
-        sortBy: 'newest'
+        sortBy: 'newest',
+        showCharts: true,
+        revenuePeriod: '7d'
       };
 
       applyTheme(ui.theme);
@@ -601,6 +629,640 @@
           render();
         }
       });
+
+      // ==========================================================
+      // STATISTIK & VISUALISASI DATA (CHART.JS)
+      // ==========================================================
+      let charts = {
+        revenue: null,
+        service: null,
+        status: null
+      };
+
+      function destroyChart(key) {
+        if (charts[key]) {
+          try { charts[key].destroy(); } catch {}
+          charts[key] = null;
+        }
+      }
+
+      function destroyCharts() {
+        destroyChart('revenue');
+        destroyChart('service');
+        destroyChart('status');
+      }
+
+      function getChartPalette() {
+        const dark = ui.theme === 'dark';
+        return {
+          isDark: dark,
+          text: dark ? '#CBD5E1' : '#334155',
+          mutedText: dark ? '#94A3B8' : '#64748B',
+          grid: dark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.85)',
+          border: dark ? '#0F172A' : '#FFFFFF',
+          tooltipBg: dark ? '#1E293B' : '#0F172A',
+          tooltipBorder: dark ? '#334155' : '#1E293B',
+          tooltipTitle: '#F8FAFC',
+          tooltipBody: '#E2E8F0',
+          emptyArc: dark ? '#1E293B' : '#E2E8F0',
+          fontFamily: '"Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif'
+        };
+      }
+
+      const centerTextPlugin = {
+        id: 'centerTextPlugin',
+        afterDraw(chart) {
+          if (chart.config.type !== 'doughnut') return;
+          const { ctx, chartArea } = chart;
+          if (!chartArea) return;
+          const cx = (chartArea.left + chartArea.right) / 2;
+          const cy = (chartArea.top + chartArea.bottom) / 2;
+          const total = chart.config._centerTotal ?? 0;
+          const dark = ui.theme === 'dark';
+
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = dark ? '#F8FAFC' : '#0F172A';
+          ctx.font = '800 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(String(total), cx, cy - 8);
+          ctx.fillStyle = dark ? '#94A3B8' : '#64748B';
+          ctx.font = '600 11px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText('Pesanan', cx, cy + 12);
+          ctx.restore();
+        }
+      };
+
+      function getOrderVerifiedBreakdown(o) {
+        const dp = o.dpStatus === 'verified' ? (Number(o.dpAmount) || 0) : 0;
+        const fin = o.finalStatus === 'verified' ? (Number(o.finalAmount) || 0) : 0;
+        return { dp, fin, total: dp + fin };
+      }
+
+      function computeRevenueSeries(period) {
+        const now = new Date();
+        const curY = now.getFullYear();
+        const curM = now.getMonth();
+        const curD = now.getDate();
+
+        const verifiedItems = [];
+        state.orders.forEach(o => {
+          const brk = getOrderVerifiedBreakdown(o);
+          if (brk.total <= 0) return;
+          const dt = o.createdAt ? new Date(o.createdAt) : null;
+          if (!dt || isNaN(dt.getTime())) return;
+          verifiedItems.push({ date: dt, dp: brk.dp, fin: brk.fin, total: brk.total });
+        });
+
+        const buckets = [];
+        const bucketMap = new Map();
+
+        if (period === 'monthly') {
+          const monthIdx = (y, m) => y * 12 + m;
+          const currentIdx = monthIdx(curY, curM);
+          let startIdx = currentIdx - 5;
+
+          verifiedItems.forEach(item => {
+            const idx = monthIdx(item.date.getFullYear(), item.date.getMonth());
+            if (idx <= currentIdx && idx < startIdx) {
+              startIdx = Math.max(currentIdx - 23, idx);
+            }
+          });
+
+          for (let idx = startIdx; idx <= currentIdx; idx++) {
+            const y = Math.floor(idx / 12);
+            const m = idx % 12;
+            const d = new Date(y, m, 1);
+            const key = toLocalMonthKey(d);
+            const label = d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
+            const b = { key, label, dp: 0, fin: 0, count: 0 };
+            buckets.push(b);
+            bucketMap.set(key, b);
+          }
+
+          verifiedItems.forEach(item => {
+            const b = bucketMap.get(toLocalMonthKey(item.date));
+            if (!b) return;
+            b.dp += item.dp;
+            b.fin += item.fin;
+            b.count += 1;
+          });
+        } else {
+          const days = period === '30d' ? 30 : 7;
+          for (let i = days - 1; i >= 0; i--) {
+            const d = new Date(curY, curM, curD - i);
+            const key = toLocalDateKey(d);
+            const label = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+            const b = { key, label, dp: 0, fin: 0, count: 0 };
+            buckets.push(b);
+            bucketMap.set(key, b);
+          }
+
+          verifiedItems.forEach(item => {
+            const b = bucketMap.get(toLocalDateKey(item.date));
+            if (!b) return;
+            b.dp += item.dp;
+            b.fin += item.fin;
+            b.count += 1;
+          });
+        }
+
+        const labels = buckets.map(b => b.label);
+        const dpData = buckets.map(b => b.dp);
+        const finData = buckets.map(b => b.fin);
+        const countData = buckets.map(b => b.count);
+        const totalDp = dpData.reduce((s, v) => s + v, 0);
+        const totalFin = finData.reduce((s, v) => s + v, 0);
+        const total = totalDp + totalFin;
+        const maxTotal = buckets.reduce((m, b) => Math.max(m, b.dp + b.fin), 0);
+
+        return { labels, dpData, finData, countData, totalDp, totalFin, total, maxTotal, bucketCount: buckets.length };
+      }
+
+      function resolveServiceKey(o) {
+        const sk = String(o.serviceKey || '').trim().toLowerCase();
+        if (SERVICE_CATEGORIES.some(c => c.key === sk)) return sk;
+        const sn = String(o.serviceName || '').toLowerCase();
+        if (sn.includes('formulir') || sn.includes('lp tulis')) return 'formulir_lp';
+        if (sn.includes('laprak') || sn.includes('praktikum')) return 'laprak';
+        if (sn.includes('tugas besar') || sn.includes('(tb)')) return 'tb';
+        if (sn.includes('logbook')) return 'logbook';
+        if (sn.includes('ppt') || sn.includes('presentasi')) return 'ppt';
+        if (sn.includes('makalah') || sn.includes('resume')) return 'makalah';
+        return 'other';
+      }
+
+      function computeServiceSeries() {
+        const items = SERVICE_CATEGORIES.map(c => ({ ...c, count: 0 }));
+        let otherCount = 0;
+
+        state.orders.forEach(o => {
+          const key = resolveServiceKey(o);
+          const found = items.find(i => i.key === key);
+          if (found) found.count += 1;
+          else otherCount += 1;
+        });
+
+        if (otherCount > 0) {
+          items.push({ key: 'other', label: 'Lainnya', fullName: 'Layanan Lainnya', color: '#64748B', count: otherCount });
+        }
+
+        const maxCount = items.reduce((m, i) => Math.max(m, i.count), 0);
+        return { items, total: state.orders.length, maxCount };
+      }
+
+      function computeStatusSeries() {
+        const dark = ui.theme === 'dark';
+        const items = [
+          { key: 'Antre / Menunggu DP', label: 'Antre / Menunggu DP', color: dark ? '#64748B' : '#94A3B8', count: 0 },
+          { key: 'Dikerjakan', label: 'Dikerjakan', color: '#6366F1', count: 0 },
+          { key: 'Preview PDF (Watermark)', label: 'Preview PDF', color: '#0EA5E9', count: 0 },
+          { key: 'Revisi Minor / Menunggu Pelunasan', label: 'Revisi', color: '#F59E0B', count: 0 },
+          { key: 'Selesai & File Terkirim', label: 'Selesai', color: '#14B8A6', count: 0 }
+        ];
+        let cancelledCount = 0;
+
+        state.orders.forEach(o => {
+          if (o.stage === 'Dibatalkan') {
+            cancelledCount += 1;
+            return;
+          }
+          const found = items.find(i => i.key === o.stage);
+          if (found) found.count += 1;
+          else items[0].count += 1;
+        });
+
+        if (cancelledCount > 0) {
+          items.push({ key: 'Dibatalkan', label: 'Dibatalkan', color: '#F43F5E', count: cancelledCount });
+        }
+        return { items, total: state.orders.length };
+      }
+
+      function renderRevenuePeriodTabsHtml() {
+        const periods = [
+          { key: '7d', label: '7 Hari Terakhir' },
+          { key: '30d', label: '30 Hari Terakhir' },
+          { key: 'monthly', label: 'Per Bulan' }
+        ];
+        return periods.map(p => {
+          const active = ui.revenuePeriod === p.key;
+          return `
+            <button
+              type="button"
+              data-period="${p.key}"
+              onclick="admin.setRevenuePeriod('${p.key}')"
+              class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+                active
+                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
+                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+              }"
+            >${p.label}</button>
+          `;
+        }).join('');
+      }
+
+      function renderRevenueChart() {
+        const canvas = document.getElementById('chart-revenue');
+        const summaryEl = document.getElementById('revenue-chart-summary');
+        if (!canvas || typeof window.Chart !== 'function') return;
+
+        destroyChart('revenue');
+        const pal = getChartPalette();
+        const series = computeRevenueSeries(ui.revenuePeriod);
+
+        if (summaryEl) {
+          const periodLabel = ui.revenuePeriod === '7d'
+            ? '7 hari terakhir'
+            : ui.revenuePeriod === '30d'
+              ? '30 hari terakhir'
+              : `${series.bucketCount} bulan terakhir`;
+          summaryEl.innerHTML = `Total ${periodLabel}: <b class="text-slate-900 dark:text-white">${formatRp(series.total)}</b>` +
+            ` (DP: ${formatRp(series.totalDp)} • Pelunasan: ${formatRp(series.totalFin)})` +
+            (series.total === 0 ? ' • Belum ada pembayaran terverifikasi pada periode ini.' : '');
+        }
+
+        charts.revenue = new window.Chart(canvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: series.labels,
+            datasets: [
+              {
+                label: 'DP Terverifikasi',
+                data: series.dpData,
+                backgroundColor: '#6366F1',
+                hoverBackgroundColor: '#4F46E5',
+                maxBarThickness: ui.revenuePeriod === '30d' ? 18 : 48,
+                borderSkipped: 'bottom',
+                borderRadius: (ctx) => (series.finData[ctx.dataIndex] > 0 ? 0 : { topLeft: 6, topRight: 6 })
+              },
+              {
+                label: 'Pelunasan (Lunas)',
+                data: series.finData,
+                backgroundColor: '#14B8A6',
+                hoverBackgroundColor: '#0D9488',
+                maxBarThickness: ui.revenuePeriod === '30d' ? 18 : 48,
+                borderSkipped: 'bottom',
+                borderRadius: { topLeft: 6, topRight: 6 }
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 350 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: {
+                position: 'top',
+                align: 'end',
+                labels: {
+                  color: pal.text,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  boxWidth: 8,
+                  boxHeight: 8,
+                  padding: 14,
+                  font: { family: pal.fontFamily, size: 11, weight: '700' }
+                }
+              },
+              tooltip: {
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
+                borderWidth: 1,
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
+                footerColor: '#5EEAD4',
+                padding: 12,
+                cornerRadius: 12,
+                titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
+                bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
+                footerFont: { family: pal.fontFamily, size: 12, weight: '800' },
+                callbacks: {
+                  label: (ctx) => ` ${ctx.dataset.label}: ${formatRp(ctx.parsed.y)}`,
+                  footer: (items) => {
+                    if (!items || !items.length) return '';
+                    const idx = items[0].dataIndex;
+                    const tot = (series.dpData[idx] || 0) + (series.finData[idx] || 0);
+                    const cnt = series.countData[idx] || 0;
+                    return `Total: ${formatRp(tot)}${cnt ? ` (${cnt} pesanan)` : ''}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                stacked: true,
+                grid: { display: false },
+                border: { color: pal.grid },
+                ticks: {
+                  color: pal.mutedText,
+                  autoSkip: true,
+                  maxTicksLimit: ui.revenuePeriod === '30d' ? 10 : 12,
+                  maxRotation: 0,
+                  font: { family: pal.fontFamily, size: 11, weight: '600' }
+                }
+              },
+              y: {
+                stacked: true,
+                beginAtZero: true,
+                suggestedMax: series.maxTotal > 0 ? undefined : 100000,
+                grid: { color: pal.grid },
+                border: { display: false },
+                ticks: {
+                  color: pal.mutedText,
+                  maxTicksLimit: 6,
+                  font: { family: pal.fontFamily, size: 11, weight: '600' },
+                  callback: (val) => formatRpCompact(val)
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderServiceChart() {
+        const canvas = document.getElementById('chart-service');
+        if (!canvas || typeof window.Chart !== 'function') return;
+
+        destroyChart('service');
+        const pal = getChartPalette();
+        const series = computeServiceSeries();
+
+        charts.service = new window.Chart(canvas.getContext('2d'), {
+          type: 'bar',
+          data: {
+            labels: series.items.map(i => i.label),
+            datasets: [
+              {
+                label: 'Jumlah Orderan',
+                data: series.items.map(i => i.count),
+                backgroundColor: series.items.map(i => i.color),
+                borderRadius: { topLeft: 8, topRight: 8 },
+                borderSkipped: 'bottom',
+                maxBarThickness: 46
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            animation: { duration: 350 },
+            interaction: { mode: 'index', intersect: false },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
+                borderWidth: 1,
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
+                padding: 12,
+                cornerRadius: 12,
+                titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
+                bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
+                callbacks: {
+                  title: (items) => {
+                    if (!items || !items.length) return '';
+                    return series.items[items[0].dataIndex]?.fullName || '';
+                  },
+                  label: (ctx) => {
+                    const val = ctx.parsed.y || 0;
+                    const pct = series.total > 0 ? Math.round((val / series.total) * 100) : 0;
+                    return ` Jumlah: ${val} pesanan (${pct}%)`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { display: false },
+                border: { color: pal.grid },
+                ticks: {
+                  color: pal.text,
+                  autoSkip: false,
+                  maxRotation: 0,
+                  font: { family: pal.fontFamily, size: 11, weight: '700' }
+                }
+              },
+              y: {
+                beginAtZero: true,
+                suggestedMax: Math.max(4, series.maxCount + 1),
+                grid: { color: pal.grid },
+                border: { display: false },
+                ticks: {
+                  color: pal.mutedText,
+                  precision: 0,
+                  font: { family: pal.fontFamily, size: 11, weight: '600' }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderStatusChart() {
+        const canvas = document.getElementById('chart-status');
+        const emptyLegendEl = document.getElementById('chart-status-empty-legend');
+        if (!canvas || typeof window.Chart !== 'function') return;
+
+        destroyChart('status');
+        const pal = getChartPalette();
+        const series = computeStatusSeries();
+        const isEmpty = series.total === 0;
+
+        if (emptyLegendEl) {
+          if (isEmpty) {
+            emptyLegendEl.innerHTML = series.items.map(i => `
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background:${i.color}"></span>
+                <span>${esc(i.label)} (0)</span>
+              </span>
+            `).join('');
+            emptyLegendEl.classList.remove('hidden');
+            emptyLegendEl.classList.add('flex');
+          } else {
+            emptyLegendEl.innerHTML = '';
+            emptyLegendEl.classList.add('hidden');
+            emptyLegendEl.classList.remove('flex');
+          }
+        }
+
+        charts.status = new window.Chart(canvas.getContext('2d'), {
+          type: 'doughnut',
+          _centerTotal: series.total,
+          plugins: [centerTextPlugin],
+          data: isEmpty ? {
+            labels: ['Belum ada pesanan'],
+            datasets: [{
+              data: [1],
+              backgroundColor: [pal.emptyArc],
+              borderColor: pal.border,
+              borderWidth: 2,
+              hoverOffset: 0
+            }]
+          } : {
+            labels: series.items.map(i => i.label),
+            datasets: [{
+              data: series.items.map(i => i.count),
+              backgroundColor: series.items.map(i => i.color),
+              borderColor: pal.border,
+              borderWidth: 3,
+              hoverOffset: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            cutout: '64%',
+            animation: { duration: 350 },
+            events: isEmpty ? [] : ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
+            plugins: {
+              legend: {
+                display: !isEmpty,
+                position: 'bottom',
+                labels: {
+                  color: pal.text,
+                  usePointStyle: true,
+                  pointStyle: 'circle',
+                  boxWidth: 8,
+                  boxHeight: 8,
+                  padding: 12,
+                  font: { family: pal.fontFamily, size: 11, weight: '700' },
+                  generateLabels: (chart) => {
+                    const ds = chart.data.datasets[0] || { data: [], backgroundColor: [] };
+                    return (chart.data.labels || []).map((label, idx) => {
+                      const val = Number(ds.data[idx]) || 0;
+                      const meta = chart.getDatasetMeta(0);
+                      const hidden = Boolean(meta?.data?.[idx]?.hidden);
+                      return {
+                        text: `${label} (${val})`,
+                        fillStyle: ds.backgroundColor[idx],
+                        strokeStyle: ds.backgroundColor[idx],
+                        fontColor: pal.text,
+                        lineWidth: 0,
+                        hidden,
+                        index: idx,
+                        pointStyle: 'circle'
+                      };
+                    });
+                  }
+                }
+              },
+              tooltip: {
+                enabled: !isEmpty,
+                backgroundColor: pal.tooltipBg,
+                borderColor: pal.tooltipBorder,
+                borderWidth: 1,
+                titleColor: pal.tooltipTitle,
+                bodyColor: pal.tooltipBody,
+                padding: 12,
+                cornerRadius: 12,
+                titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
+                bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
+                callbacks: {
+                  label: (ctx) => {
+                    const val = Number(ctx.parsed) || 0;
+                    const pct = series.total > 0 ? Math.round((val / series.total) * 100) : 0;
+                    return ` ${ctx.label}: ${val} pesanan (${pct}%)`;
+                  }
+                }
+              }
+            }
+          }
+        });
+      }
+
+      function renderCharts() {
+        const grid = document.getElementById('stats-charts-grid');
+        if (!grid) return;
+
+        if (ui.loadingData && !state.orders.length) {
+          destroyCharts();
+          return;
+        }
+
+        if (typeof window.Chart !== 'function') {
+          destroyCharts();
+          grid.innerHTML = `
+            <div class="lg:col-span-12 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 text-center text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-200">
+              Library Chart.js gagal dimuat dari CDN. Periksa koneksi internet lalu tekan <b>Muat Ulang</b>.
+            </div>
+          `;
+          return;
+        }
+
+        renderRevenueChart();
+        renderServiceChart();
+        renderStatusChart();
+      }
+
+      function renderStatsSection() {
+        const isInitialLoading = ui.loadingData && !state.orders.length;
+
+        return `
+          <section class="space-y-4 fade-in" aria-label="Statistik dan Visualisasi Data">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Statistik &amp; Visualisasi Data</h2>
+                <p class="text-xs text-slate-500 dark:text-slate-400">Ringkasan pemasukan terverifikasi, kategori layanan, dan status pengerjaan langsung dari Supabase.</p>
+              </div>
+              <button type="button" onclick="admin.toggleChartsSection()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+                ${ui.showCharts ? 'Sembunyikan Grafik ↑' : 'Tampilkan Grafik ↓'}
+              </button>
+            </div>
+
+            ${ui.showCharts ? `
+              <div id="stats-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+                ${isInitialLoading ? `
+                  <div class="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+                    <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
+                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Menyiapkan grafik statistik dari Supabase...</div>
+                  </div>
+                ` : `
+                  <div class="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="space-y-0.5 min-w-0">
+                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Pemasukan Keuangan Terverifikasi</h3>
+                        <p id="revenue-chart-summary" class="text-xs text-slate-500 dark:text-slate-400 tabular-nums"></p>
+                      </div>
+                      <div id="revenue-period-tabs" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto shrink-0 overflow-x-auto max-w-full no-scrollbar">
+                        ${renderRevenuePeriodTabsHtml()}
+                      </div>
+                    </div>
+                    <div class="relative h-64 sm:h-72 w-full">
+                      <canvas id="chart-revenue"></canvas>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                    <div class="flex flex-wrap items-start justify-between gap-2">
+                      <div class="space-y-0.5">
+                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Jumlah Orderan per Kategori Layanan</h3>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">Perbandingan jumlah pesanan untuk setiap jenis layanan.</p>
+                      </div>
+                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">${state.orders.length} pesanan</span>
+                    </div>
+                    <div class="relative h-64 sm:h-72 w-full">
+                      <canvas id="chart-service"></canvas>
+                    </div>
+                  </div>
+
+                  <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col">
+                    <div class="space-y-0.5">
+                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Status Pengerjaan</h3>
+                      <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi status seluruh pesanan saat ini.</p>
+                    </div>
+                    <div class="relative h-64 sm:h-72 w-full flex-1">
+                      <canvas id="chart-status"></canvas>
+                    </div>
+                    <div id="chart-status-empty-legend" class="hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1"></div>
+                  </div>
+                `}
+              </div>
+            ` : ''}
+          </section>
+        `;
+      }
 
       // SUPABASE DATA HELPERS
       async function loadAllData(silent = false) {
@@ -797,7 +1459,7 @@
               </div>
             </div>
 
-            ${ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
+            ${ui.tab === 'orders' ? `${renderStatsSection()}${renderOrdersTab()}` : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
           </main>
         `;
       }
@@ -1116,11 +1778,18 @@
       function render() {
         const root = document.getElementById('admin-root');
         if (!ui.authReady) {
+          destroyCharts();
           root.innerHTML = renderLoadingScreen();
         } else if (isAdminUser(ui.user)) {
           stopLockoutTicker();
           root.innerHTML = renderDashboard();
+          if (ui.tab === 'orders' && ui.showCharts) {
+            renderCharts();
+          } else {
+            destroyCharts();
+          }
         } else {
+          destroyCharts();
           root.innerHTML = renderLogin();
           syncLockoutTicker();
         }
@@ -1131,6 +1800,19 @@
           ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
           applyTheme(ui.theme);
           render();
+        },
+        toggleChartsSection() {
+          ui.showCharts = !ui.showCharts;
+          if (!ui.showCharts) destroyCharts();
+          render();
+        },
+        setRevenuePeriod(period) {
+          const valid = (period === '7d' || period === '30d' || period === 'monthly') ? period : '7d';
+          if (ui.revenuePeriod === valid) return;
+          ui.revenuePeriod = valid;
+          const tabsEl = document.getElementById('revenue-period-tabs');
+          if (tabsEl) tabsEl.innerHTML = renderRevenuePeriodTabsHtml();
+          renderRevenueChart();
         },
         async login(e) {
           e.preventDefault();
@@ -1185,6 +1867,7 @@
         },
         async logout() {
           stopIdleMonitor();
+          destroyCharts();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
@@ -1546,11 +2229,13 @@
         sb.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT') {
             stopIdleMonitor();
+            destroyCharts();
             ui.user = null;
             state = getDefaultState();
             render();
           } else if (session?.user && !isAdminUser(session.user)) {
             stopIdleMonitor();
+            destroyCharts();
             sb.auth.signOut().catch(() => {});
             ui.user = null;
             state = getDefaultState();
