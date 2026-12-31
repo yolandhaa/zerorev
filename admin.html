@@ -300,6 +300,7 @@
             try { await sb.auth.signOut(); } catch {}
           }
           ui.user = null;
+          ui.tab = 'home';
           state = getDefaultState();
           render();
           toast('Sesi berakhir otomatis karena tidak aktif selama 30 menit. Silakan masuk kembali.', 'warning');
@@ -610,7 +611,7 @@
         savingSettings: false,
         uploadingQris: '',
         busyOrderId: '',
-        tab: 'orders',
+        tab: 'home',
         search: '',
         filterStage: 'ALL',
         sortBy: 'newest',
@@ -671,13 +672,16 @@
 
       const centerTextPlugin = {
         id: 'centerTextPlugin',
-        afterDraw(chart) {
+        afterDraw(chart, _args, pluginOptions) {
           if (chart.config.type !== 'doughnut') return;
           const { ctx, chartArea } = chart;
           if (!chartArea) return;
           const cx = (chartArea.left + chartArea.right) / 2;
           const cy = (chartArea.top + chartArea.bottom) / 2;
-          const total = chart.config._centerTotal ?? 0;
+          const optTotal = pluginOptions?.total ?? chart.options?.plugins?.centerTextPlugin?.total;
+          const total = (optTotal !== undefined && optTotal !== null && Number.isFinite(Number(optTotal)))
+            ? Number(optTotal)
+            : (Array.isArray(state.orders) ? state.orders.length : 0);
           const dark = ui.theme === 'dark';
 
           ctx.save();
@@ -1089,7 +1093,6 @@
 
         charts.status = new window.Chart(canvas.getContext('2d'), {
           type: 'doughnut',
-          _centerTotal: series.total,
           plugins: [centerTextPlugin],
           data: isEmpty ? {
             labels: ['Belum ada pesanan'],
@@ -1117,6 +1120,9 @@
             animation: { duration: 350 },
             events: isEmpty ? [] : ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
             plugins: {
+              centerTextPlugin: {
+                total: series.total
+              },
               legend: {
                 display: !isEmpty,
                 position: 'bottom',
@@ -1264,6 +1270,28 @@
         `;
       }
 
+      function getDashboardMetrics() {
+        const nonCancelledOrders = state.orders.filter(o => o.stage !== 'Dibatalkan');
+        const ongoingCount = state.orders.filter(o => o.stage !== 'Selesai & File Terkirim' && o.stage !== 'Dibatalkan').length;
+        const totalOrders = state.orders.length;
+        const verifiedRevenue = state.orders.reduce((sum, o) => {
+          let s = 0;
+          if (o.dpStatus === 'verified') s += Number(o.dpAmount) || 0;
+          if (o.finalStatus === 'verified') s += Number(o.finalAmount) || 0;
+          return sum + s;
+        }, 0);
+        const outstanding = nonCancelledOrders.reduce((sum, o) => {
+          let s = 0;
+          if (o.dpStatus !== 'verified') s += Number(o.dpAmount) || 0;
+          if (o.finalStatus !== 'verified') s += Number(o.finalAmount) || 0;
+          return sum + s;
+        }, 0);
+        const mdrEst = Math.round(verifiedRevenue * ((Number(state.settings.mdrPercent) || 0) / 100));
+        const pendingVerify = nonCancelledOrders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify').length;
+
+        return { totalOrders, ongoingCount, verifiedRevenue, outstanding, mdrEst, pendingVerify };
+      }
+
       // SUPABASE DATA HELPERS
       async function loadAllData(silent = false) {
         if (!sb || !isAdminUser(ui.user)) return;
@@ -1378,27 +1406,84 @@
         `;
       }
 
+      function renderHomeTab(m) {
+        const isInitialLoading = ui.loadingData && !state.orders.length;
+        const showShortcutBanner = !isInitialLoading && (m.pendingVerify > 0 || m.ongoingCount > 0);
+        const hasPendingVerify = m.pendingVerify > 0;
+
+        let shortcutTitle = '';
+        let shortcutDesc = '';
+        if (m.ongoingCount > 0 && hasPendingVerify) {
+          shortcutTitle = `Ada ${m.ongoingCount} pesanan aktif (${m.pendingVerify} perlu verifikasi bayar)`;
+          shortcutDesc = 'Segera cek bukti pembayaran dan perbarui progres pengerjaan pelanggan.';
+        } else if (hasPendingVerify) {
+          shortcutTitle = `Ada ${m.pendingVerify} pesanan perlu verifikasi bayar`;
+          shortcutDesc = 'Segera konfirmasi bukti pembayaran DP atau pelunasan yang masuk.';
+        } else if (m.ongoingCount > 0) {
+          shortcutTitle = `Ada ${m.ongoingCount} pesanan aktif`;
+          shortcutDesc = 'Pantau deadline, revisi minor, dan progres pengerjaan di tab Pesanan.';
+        }
+
+        return `
+          <div class="space-y-6 fade-in">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
+                <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">${m.totalOrders}</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
+                <div class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">${m.pendingVerify}</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
+                <div class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums">${formatRp(m.verifiedRevenue)}</div>
+                <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(m.mdrEst)}</div>
+              </div>
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
+                <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">${formatRp(m.outstanding)}</div>
+              </div>
+            </div>
+
+            ${renderStatsSection()}
+
+            ${showShortcutBanner ? `
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border shadow-sm ${
+                hasPendingVerify
+                  ? 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/80'
+                  : 'bg-indigo-50/80 dark:bg-indigo-950/35 border-indigo-200 dark:border-indigo-800/80'
+              }">
+                <div class="space-y-0.5 min-w-0">
+                  <div class="text-sm sm:text-base font-extrabold ${
+                    hasPendingVerify
+                      ? 'text-amber-900 dark:text-amber-200'
+                      : 'text-indigo-900 dark:text-indigo-200'
+                  }">${esc(shortcutTitle)}</div>
+                  <p class="text-xs ${
+                    hasPendingVerify
+                      ? 'text-amber-800/80 dark:text-amber-300/80'
+                      : 'text-indigo-800/80 dark:text-indigo-300/80'
+                  }">${esc(shortcutDesc)}</p>
+                </div>
+                <button type="button" onclick="admin.setTab('orders')" class="shrink-0 w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-white transition shadow-sm ${
+                  hasPendingVerify
+                    ? 'bg-amber-600 hover:bg-amber-700'
+                    : 'bg-indigo-600 hover:bg-indigo-700'
+                }">Kelola di Tab Pesanan →</button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }
+
       function renderDashboard() {
         const isDark = ui.theme === 'dark';
-        const activeOrders = state.orders.filter(o => o.stage !== 'Dibatalkan');
-        const totalOrders = state.orders.length;
-        const verifiedRevenue = state.orders.reduce((sum, o) => {
-          let s = 0;
-          if (o.dpStatus === 'verified') s += Number(o.dpAmount) || 0;
-          if (o.finalStatus === 'verified') s += Number(o.finalAmount) || 0;
-          return sum + s;
-        }, 0);
-        const outstanding = activeOrders.reduce((sum, o) => {
-          let s = 0;
-          if (o.dpStatus !== 'verified') s += Number(o.dpAmount) || 0;
-          if (o.finalStatus !== 'verified') s += Number(o.finalAmount) || 0;
-          return sum + s;
-        }, 0);
-        const mdrEst = Math.round(verifiedRevenue * ((Number(state.settings.mdrPercent) || 0) / 100));
-        const pendingVerify = activeOrders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify').length;
+        const metrics = getDashboardMetrics();
 
         const tabs = [
-          { key: 'orders', label: 'Pesanan' },
+          { key: 'home', label: 'Beranda' },
+          { key: 'orders', label: 'Pesanan', badge: metrics.ongoingCount },
           { key: 'rates', label: 'Tarif Layanan' },
           { key: 'qris', label: 'Pengaturan QRIS & WA' }
         ];
@@ -1427,39 +1512,34 @@
                 </div>
               </div>
               <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
-                ${tabs.map(t => `
-                  <button type="button" onclick="admin.setTab('${t.key}')" class="whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                    ui.tab === t.key
-                      ? 'bg-indigo-600 text-white shadow-sm'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
-                  }">${t.label}</button>
-                `).join('')}
+                ${tabs.map(t => {
+                  const isActive = ui.tab === t.key;
+                  const hasBadge = typeof t.badge === 'number';
+                  return `
+                    <button type="button" onclick="admin.setTab('${t.key}')" class="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                      isActive
+                        ? 'bg-indigo-600 text-white shadow-sm'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                    }">
+                      <span>${t.label}</span>
+                      ${hasBadge ? `
+                        <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                          isActive
+                            ? 'bg-white/20 text-white'
+                            : (t.badge > 0
+                              ? 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'
+                              : 'bg-slate-200/80 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300')
+                        }">${t.badge}</span>
+                      ` : ''}
+                    </button>
+                  `;
+                }).join('')}
               </nav>
             </div>
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 space-y-6">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
-                <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">${totalOrders}</div>
-              </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
-                <div class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">${pendingVerify}</div>
-              </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
-                <div class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums">${formatRp(verifiedRevenue)}</div>
-                <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(mdrEst)}</div>
-              </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
-                <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">${formatRp(outstanding)}</div>
-              </div>
-            </div>
-
-            ${ui.tab === 'orders' ? `${renderStatsSection()}${renderOrdersTab()}` : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
+            ${ui.tab === 'home' ? renderHomeTab(metrics) : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
           </main>
         `;
       }
@@ -1783,7 +1863,7 @@
         } else if (isAdminUser(ui.user)) {
           stopLockoutTicker();
           root.innerHTML = renderDashboard();
-          if (ui.tab === 'orders' && ui.showCharts) {
+          if (ui.tab === 'home' && ui.showCharts) {
             renderCharts();
           } else {
             destroyCharts();
@@ -1848,6 +1928,7 @@
 
             resetLockout();
             ui.user = data.user;
+            ui.tab = 'home';
             startIdleMonitor();
             toast('Berhasil masuk ke Admin Panel!');
             await loadAllData();
@@ -1872,6 +1953,7 @@
             try { await sb.auth.signOut(); } catch {}
           }
           ui.user = null;
+          ui.tab = 'home';
           state = getDefaultState();
           toast('Berhasil keluar dari Admin Panel.');
           render();
@@ -1883,6 +1965,7 @@
         setTab(tab) {
           ui.tab = tab;
           render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
         },
         setSearch(val) {
           ui.search = val;
@@ -2207,6 +2290,7 @@
           const { data: { session } } = await sb.auth.getSession();
           if (session?.user && isAdminUser(session.user)) {
             ui.user = session.user;
+            ui.tab = 'home';
             ui.authReady = true;
             startIdleMonitor();
             await loadAllData();
@@ -2231,6 +2315,7 @@
             stopIdleMonitor();
             destroyCharts();
             ui.user = null;
+            ui.tab = 'home';
             state = getDefaultState();
             render();
           } else if (session?.user && !isAdminUser(session.user)) {
@@ -2238,6 +2323,7 @@
             destroyCharts();
             sb.auth.signOut().catch(() => {});
             ui.user = null;
+            ui.tab = 'home';
             state = getDefaultState();
             render();
           } else if (event === 'TOKEN_REFRESHED' && session?.user && isAdminUser(session.user)) {
