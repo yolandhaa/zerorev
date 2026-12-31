@@ -174,7 +174,35 @@
           defaultQty: 12,
           defaultPnPages: 0,
           quickQty: [8, 10, 12, 15, 20]
+        },
+        formulir_lp: {
+          id: 'PKG-6',
+          key: 'formulir_lp',
+          name: 'Formulir LP Tulis',
+          shortDesc: 'Penulisan rapi formulir isian dan tata letak tabel sesuai panduan.',
+          unitLabel: 'Halaman',
+          sla: '1–2 Hari',
+          defaultQty: 5,
+          defaultPnPages: 5,
+          quickQty: [2, 5, 10, 15]
         }
+      };
+
+      const ADDON_META = {
+        pageNumber: { id: 'ADD-1', key: 'pageNumber', name: 'Page Number', unitLabel: 'hal' },
+        mendeley: { id: 'ADD-2', key: 'mendeley', name: 'Mendeley / Sitasi & Daftar Pustaka', unitLabel: '10 ref' },
+        excel: { id: 'ADD-3', key: 'excel', name: 'Tabel & Grafik Excel', unitLabel: 'paket' },
+        bagan: { id: 'ADD-4', key: 'bagan', name: 'Bagan / Flowchart', unitLabel: 'item' },
+        equation: { id: 'ADD-5', key: 'equation', name: 'Equation / Rumus Matematika', unitLabel: 'paket' },
+        olahData: {
+          id: 'ADD-6',
+          key: 'olahData',
+          name: 'Olah Data & Perhitungan Tabel',
+          desc: 'Pengolahan data praktikum dan perhitungan tabel sesuai panduan modul.',
+          unitLabel: 'modul'
+        },
+        bundelLogbook: { id: 'ADD-7', key: 'bundelLogbook', name: 'Bundel Logbook TB', unitLabel: 'paket' },
+        express: { id: 'ADD-EXP', key: 'express', name: 'Prioritas Express < 24 Jam', unitLabel: '%' }
       };
 
       const PAPER_KEYS = ['A4', 'A5', 'Folio / F4', 'Tanpa Cetak'];
@@ -258,12 +286,14 @@
             tbBase: 0, tbPerUnit: 10000,
             logbookMin: 15000, logbookPerUnit: 3000,
             pptBase: 0, pptPerUnit: 3000,
+            formulirLpBase: 0, formulirLpPerUnit: 4000,
             paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
             addonPageNumberPerPage: 1000,
             addonMendeleyPer10: 15000,
             addonExcelFlat: 20000,
             addonBaganPerItem: 12000,
             addonEquationFlat: 15000,
+            addonOlahDataPerModul: 15000,
             addonBundelLogbook: 15000,
             expressPercent: 50
           }
@@ -300,6 +330,8 @@
           logbookPerUnit: toNum(rr.logbookPerUnit, def.rates.logbookPerUnit),
           pptBase: toNum(rr.pptBase, def.rates.pptBase),
           pptPerUnit: toNum(rr.pptPerUnit, def.rates.pptPerUnit),
+          formulirLpBase: toNum(rr.formulirLpBase, def.rates.formulirLpBase),
+          formulirLpPerUnit: toNum(rr.formulirLpPerUnit, def.rates.formulirLpPerUnit),
           paperA4Fee: toNum(rr.paperA4Fee, def.rates.paperA4Fee),
           paperA5Fee: toNum(rr.paperA5Fee, def.rates.paperA5Fee),
           paperF4Fee: toNum(rr.paperF4Fee, def.rates.paperF4Fee),
@@ -308,6 +340,7 @@
           addonExcelFlat: toNum(rr.addonExcelFlat, def.rates.addonExcelFlat),
           addonBaganPerItem: toNum(rr.addonBaganPerItem, def.rates.addonBaganPerItem),
           addonEquationFlat: toNum(rr.addonEquationFlat, def.rates.addonEquationFlat),
+          addonOlahDataPerModul: toNum(rr.addonOlahDataPerModul, def.rates.addonOlahDataPerModul),
           addonBundelLogbook: toNum(rr.addonBundelLogbook, def.rates.addonBundelLogbook),
           expressPercent: toNum(rr.expressPercent, def.rates.expressPercent)
         };
@@ -502,6 +535,7 @@
         if (sk === 'tb') return `${formatRp(r.tbPerUnit)} / bab`;
         if (sk === 'logbook') return `${formatRp(r.logbookPerUnit)} / lembar (min. ${formatRp(r.logbookMin)})`;
         if (sk === 'ppt') return `${formatRp(r.pptPerUnit)} / slide`;
+        if (sk === 'formulir_lp') return `${formatRp(r.formulirLpPerUnit)} / halaman`;
         return '';
       }
 
@@ -522,6 +556,8 @@
             bagan: false,
             baganQty: 1,
             equation: false,
+            olahData: false,
+            olahDataQty: 1,
             bundelLogbook: false,
             express: false
           },
@@ -725,6 +761,7 @@
           else if (sk === 'tb') base = (Number(r.tbBase) || 0) + qty * (Number(r.tbPerUnit) || 0);
           else if (sk === 'logbook') base = Math.max(Number(r.logbookMin) || 0, qty * (Number(r.logbookPerUnit) || 0));
           else if (sk === 'ppt') base = (Number(r.pptBase) || 0) + qty * (Number(r.pptPerUnit) || 0);
+          else if (sk === 'formulir_lp') base = (Number(r.formulirLpBase) || 0) + qty * (Number(r.formulirLpPerUnit) || 0);
           lines.push({ label: `${meta.name} (${qty} ${meta.unitLabel})`, amount: base });
         }
 
@@ -770,6 +807,13 @@
           addonsTotal += amt;
           addonLabels.push('Equation / Rumus');
           lines.push({ label: 'Equation / Rumus', amount: amt });
+        }
+        if (a.olahData) {
+          const odQty = Math.max(1, parseInt(a.olahDataQty, 10) || 1);
+          const amt = odQty * (Number(r.addonOlahDataPerModul) || 0);
+          addonsTotal += amt;
+          addonLabels.push(`${ADDON_META.olahData.name} (${odQty} ${ADDON_META.olahData.unitLabel})`);
+          lines.push({ label: `${ADDON_META.olahData.name} (${odQty} ${ADDON_META.olahData.unitLabel})`, amount: amt });
         }
         if (sk === 'tb' && a.bundelLogbook) {
           const amt = Number(r.addonBundelLogbook) || 0;
@@ -901,8 +945,12 @@
                 ${Object.values(SERVICE_META).map(m => `
                   <button type="button" onclick="app.startOrderWithService('${m.key}')" class="text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition flex flex-col justify-between gap-4">
                     <div class="space-y-1.5">
-                      <div class="font-extrabold text-base text-slate-900 dark:text-white">${esc(m.name)}</div>
+                      <div class="flex items-start justify-between gap-2">
+                        <div class="font-extrabold text-base text-slate-900 dark:text-white">${esc(m.name)}</div>
+                        ${m.id ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold shrink-0">${esc(m.id)}</span>` : ''}
+                      </div>
                       <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(m.shortDesc)}</p>
+                      ${m.sla ? `<div class="text-[11px] font-bold text-teal-700 dark:text-teal-400">Estimasi SLA: ${esc(m.sla)}</div>` : ''}
                     </div>
                     <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
                       <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(getServiceUnitHint(m.key))}</span>
@@ -1016,7 +1064,7 @@
         const r = state.rates;
         const pnRate = getPageNumberRate();
         const isPpt = calc.serviceKey === 'ppt';
-        const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb';
+        const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb' || calc.serviceKey === 'formulir_lp';
         const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
         let stepBody = '';
 
@@ -1031,6 +1079,7 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                 ${Object.values(SERVICE_META).map(m => {
                   const selected = calc.serviceKey === m.key;
+                  const hasFormatBadge = m.key === 'laprak' || m.key === 'tb' || m.key === 'formulir_lp';
                   return `
                     <button type="button" onclick="app.selectService('${m.key}')" class="text-left p-4 rounded-2xl border-2 transition ${
                       selected
@@ -1039,13 +1088,19 @@
                     }">
                       <div class="flex items-start justify-between gap-2">
                         <div class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(m.name)}</div>
-                        ${selected
-                          ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold shrink-0">Dipilih</span>`
-                          : ((m.key === 'laprak' || m.key === 'tb') ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold shrink-0">+ Format</span>` : '')
-                        }
+                        <div class="flex items-center gap-1 shrink-0">
+                          ${m.id ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(m.id)}</span>` : ''}
+                          ${selected
+                            ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Dipilih</span>`
+                            : (hasFormatBadge ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold">+ Format</span>` : '')
+                          }
+                        </div>
                       </div>
                       <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${esc(m.shortDesc)}</p>
-                      <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 mt-3 tabular-nums">${esc(getServiceUnitHint(m.key))}</div>
+                      <div class="flex items-center justify-between gap-2 mt-3">
+                        <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(getServiceUnitHint(m.key))}</div>
+                        ${m.sla ? `<span class="text-[11px] font-bold text-teal-700 dark:text-teal-400">SLA ${esc(m.sla)}</span>` : ''}
+                      </div>
                     </button>
                   `;
                 }).join('')}
@@ -1256,6 +1311,32 @@
                   </label>
                 ` : ''}
 
+                <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.olahData)} space-y-3">
+                  <label class="flex items-start justify-between gap-3 cursor-pointer">
+                    <div class="flex items-start gap-3">
+                      <input type="checkbox" ${a.olahData ? 'checked' : ''} onchange="app.toggleAddon('olahData')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
+                      <div>
+                        <div class="flex flex-wrap items-center gap-1.5">
+                          <span class="text-sm font-extrabold text-slate-900 dark:text-white">${esc(ADDON_META.olahData.name)}</span>
+                          <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(ADDON_META.olahData.id)}</span>
+                        </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400">${esc(ADDON_META.olahData.desc)}</p>
+                      </div>
+                    </div>
+                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonOlahDataPerModul)}/${esc(ADDON_META.olahData.unitLabel)}</span>
+                  </label>
+                  ${a.olahData ? `
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="flex items-center gap-2 text-xs">
+                        <label for="addon-od-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah modul:</label>
+                        <input id="addon-od-qty" type="number" min="1" value="${a.olahDataQty}" oninput="app.setAddonNumber('olahDataQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                        <span class="text-slate-500 dark:text-slate-400">modul</span>
+                      </div>
+                      <span id="subtotal-olahDataQty" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.olahDataQty, 10) || 1) * (Number(r.addonOlahDataPerModul) || 0))}</span>
+                    </div>
+                  ` : ''}
+                </div>
+
                 ${calc.serviceKey === 'tb' ? `
                   <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.bundelLogbook)} flex items-start justify-between gap-3 cursor-pointer">
                     <div class="flex items-start gap-3">
@@ -1307,6 +1388,9 @@
 
         if (calc.step === 'details') {
           const ff = calc.formatFile;
+          const formatServiceLabel = calc.serviceKey === 'laprak'
+            ? 'Laporan Praktikum'
+            : (calc.serviceKey === 'tb' ? 'Laporan Tugas Besar' : 'Formulir LP Tulis');
           stepBody = `
             <form onsubmit="app.submitOrder(event)" class="space-y-5 fade-in">
               <div>
@@ -1337,7 +1421,7 @@
                     <div>
                       <div class="text-sm font-extrabold text-indigo-900 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
                       <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5 leading-relaxed">
-                        Karena aturan format ${calc.serviceKey === 'laprak' ? 'Laporan Praktikum' : 'Laporan Tugas Besar'} berbeda di tiap kampus/jurusan, unggah file panduan atau template resminya di sini (PDF, DOC/DOCX, atau gambar JPG/PNG/WebP hingga 5 MB).
+                        Karena aturan format ${esc(formatServiceLabel)} berbeda di tiap kampus/jurusan, unggah file panduan atau template resminya di sini (PDF, DOC/DOCX, atau gambar JPG/PNG/WebP hingga 5 MB).
                       </p>
                     </div>
 
@@ -1852,7 +1936,7 @@
             calc.addons.equation = false;
           }
           if (sk !== 'tb') calc.addons.bundelLogbook = false;
-          if (sk !== 'laprak' && sk !== 'tb') {
+          if (sk !== 'laprak' && sk !== 'tb' && sk !== 'formulir_lp') {
             calc.formatFile = null;
             calc.pendingFormatFile = null;
           }
@@ -1881,7 +1965,7 @@
               calc.addons.equation = false;
             }
             if (sk !== 'tb') calc.addons.bundelLogbook = false;
-            if (sk !== 'laprak' && sk !== 'tb') {
+            if (sk !== 'laprak' && sk !== 'tb' && sk !== 'formulir_lp') {
               calc.formatFile = null;
               calc.pendingFormatFile = null;
             }
@@ -1932,6 +2016,7 @@
             if (key === 'pageNumberQty') subEl.textContent = `Subtotal: ${formatRp(n * getPageNumberRate())}`;
             else if (key === 'mendeleyRefs') subEl.textContent = `Subtotal: ${formatRp(Math.ceil(n / 10) * (Number(r.addonMendeleyPer10) || 0))}`;
             else if (key === 'baganQty') subEl.textContent = `Subtotal: ${formatRp(n * (Number(r.addonBaganPerItem) || 0))}`;
+            else if (key === 'olahDataQty') subEl.textContent = `Subtotal: ${formatRp(n * (Number(r.addonOlahDataPerModul) || 0))}`;
           }
           updateSidebarOnly();
         },
@@ -2005,7 +2090,7 @@
           }
 
           const isPpt = calc.serviceKey === 'ppt';
-          const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb';
+          const needsFormatUpload = calc.serviceKey === 'laprak' || calc.serviceKey === 'tb' || calc.serviceKey === 'formulir_lp';
           ui.submitting = true;
           ui.submitLabel = (needsFormatUpload && calc.pendingFormatFile) ? 'Mengunggah file panduan...' : 'Menyimpan pesanan...';
           render();
@@ -2058,6 +2143,8 @@
                 bagan: Boolean(calc.addons.bagan),
                 baganQty: Math.max(1, parseInt(calc.addons.baganQty, 10) || 1),
                 equation: Boolean(calc.addons.equation),
+                olahData: Boolean(calc.addons.olahData),
+                olahDataQty: Math.max(1, parseInt(calc.addons.olahDataQty, 10) || 1),
                 bundelLogbook: Boolean(calc.addons.bundelLogbook),
                 express: Boolean(calc.addons.express)
               },
