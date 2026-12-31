@@ -79,6 +79,211 @@
       from { opacity: 0; transform: translateY(4px); }
       to { opacity: 1; transform: translateY(0); }
     }
+
+    /* Efek 2: Status Pulse Dot (Indikator Live) */
+    .pulse-dot {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 0.5rem;
+      height: 0.5rem;
+      flex-shrink: 0;
+    }
+    .pulse-dot--sm {
+      width: 0.4375rem;
+      height: 0.4375rem;
+    }
+    .pulse-dot::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      background-color: #10B981;
+      opacity: 0.7;
+      animation: livePulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
+    }
+    .pulse-dot::after {
+      content: '';
+      position: relative;
+      width: 100%;
+      height: 100%;
+      border-radius: 9999px;
+      background-color: #10B981;
+      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16);
+    }
+    html.dark .pulse-dot::before,
+    html.dark .pulse-dot::after {
+      background-color: #34D399;
+    }
+    @keyframes livePulseRing {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.75;
+      }
+      70% {
+        transform: scale(2.25);
+        opacity: 0;
+      }
+      100% {
+        transform: scale(2.25);
+        opacity: 0;
+      }
+    }
+
+    /* Efek 3: Sliding Nav Indicator & Transisi Tab Mulus */
+    .nav-tab-indicator {
+      position: absolute;
+      left: 0;
+      top: 0;
+      z-index: 0;
+      border-radius: 0.75rem;
+      background-color: #4F46E5;
+      box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.32);
+      pointer-events: none;
+      opacity: 0;
+      will-change: transform, width;
+      transition:
+        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        opacity 0.18s ease,
+        background-color 0.22s ease;
+    }
+    html.dark .nav-tab-indicator {
+      background-color: #4F46E5;
+      box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.38);
+    }
+    .nav-tab-btn {
+      position: relative;
+      z-index: 1;
+      transition:
+        color 0.22s ease,
+        background-color 0.2s ease,
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .nav-tab-btn:active {
+      transform: scale(0.97);
+    }
+    .nav-tab-badge {
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+    .tab-panel-enter {
+      animation: tabPanelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes tabPanelEnter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Efek 3: Transisi Filter Chip Status & Daftar Pesanan */
+    .filter-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.375rem;
+      white-space: nowrap;
+      padding: 0.4375rem 0.75rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      font-weight: 700;
+      border: 1px solid #E2E8F0;
+      background-color: #FFFFFF;
+      color: #475569;
+      cursor: pointer;
+      transition:
+        background-color 0.22s ease,
+        color 0.22s ease,
+        border-color 0.22s ease,
+        box-shadow 0.22s ease,
+        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    html.dark .filter-chip {
+      border-color: #334155;
+      background-color: #0F172A;
+      color: #CBD5E1;
+    }
+    .filter-chip:hover:not(.is-active) {
+      background-color: #F1F5F9;
+      border-color: #CBD5E1;
+      color: #0F172A;
+      transform: translateY(-1px);
+    }
+    html.dark .filter-chip:hover:not(.is-active) {
+      background-color: #1E293B;
+      border-color: #475569;
+      color: #F8FAFC;
+    }
+    .filter-chip:active {
+      transform: scale(0.96);
+    }
+    .filter-chip.is-active {
+      background-color: #4F46E5;
+      border-color: #4F46E5;
+      color: #FFFFFF;
+      box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.35);
+    }
+    html.dark .filter-chip.is-active {
+      background-color: #6366F1;
+      border-color: #6366F1;
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.4);
+    }
+    .filter-chip-dot {
+      width: 0.4375rem;
+      height: 0.4375rem;
+      border-radius: 9999px;
+      flex-shrink: 0;
+      transition: background-color 0.22s ease, box-shadow 0.22s ease;
+    }
+    .filter-chip.is-active .filter-chip-dot {
+      background-color: #FFFFFF !important;
+      box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
+    }
+    .filter-chip-count {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.25rem;
+      height: 1.125rem;
+      padding: 0 0.375rem;
+      border-radius: 9999px;
+      font-size: 0.6875rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      background-color: #F1F5F9;
+      color: #475569;
+      transition: background-color 0.22s ease, color 0.22s ease;
+    }
+    html.dark .filter-chip-count {
+      background-color: #1E293B;
+      color: #94A3B8;
+    }
+    .filter-chip.is-active .filter-chip-count {
+      background-color: rgba(255, 255, 255, 0.22);
+      color: #FFFFFF;
+    }
+    .orders-list-animated {
+      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: opacity, transform;
+    }
+    .orders-list-animated.is-swapping {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-dot::before { animation: none; opacity: 0; }
+      .tab-panel-enter, .fade-in { animation: none !important; }
+      .nav-tab-indicator,
+      .nav-tab-btn,
+      .nav-tab-badge,
+      .filter-chip,
+      .filter-chip-dot,
+      .filter-chip-count,
+      .orders-list-animated {
+        transition: none !important;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
@@ -152,6 +357,8 @@
       const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
       const IDLE_CHECK_INTERVAL_MS = 15 * 1000;
 
+      const KPI_ANIM_DURATION_MS = 600;
+
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
         { key: 'Dikerjakan', short: 'Dikerjakan' },
@@ -159,6 +366,16 @@
         { key: 'Revisi Minor / Menunggu Pelunasan', short: 'Revisi / Sisa' },
         { key: 'Selesai & File Terkirim', short: 'Selesai' },
         { key: 'Dibatalkan', short: 'Dibatalkan' }
+      ];
+
+      const FILTER_CHIPS = [
+        { key: 'ALL', label: 'Semua', fullLabel: 'Semua Status', dotColor: '#6366F1' },
+        { key: 'Antre / Menunggu DP', label: 'Antre / DP', fullLabel: 'Antre / Menunggu DP', dotColor: '#94A3B8' },
+        { key: 'Dikerjakan', label: 'Dikerjakan', fullLabel: 'Dikerjakan', dotColor: '#6366F1' },
+        { key: 'Preview PDF (Watermark)', label: 'Preview PDF', fullLabel: 'Preview PDF (Watermark)', dotColor: '#0EA5E9' },
+        { key: 'Revisi Minor / Menunggu Pelunasan', label: 'Revisi / Sisa', fullLabel: 'Revisi Minor / Menunggu Pelunasan', dotColor: '#F59E0B' },
+        { key: 'Selesai & File Terkirim', label: 'Selesai', fullLabel: 'Selesai & File Terkirim', dotColor: '#14B8A6' },
+        { key: 'Dibatalkan', label: 'Dibatalkan', fullLabel: 'Dibatalkan', dotColor: '#F43F5E' }
       ];
 
       const SERVICE_CATEGORIES = [
@@ -182,6 +399,211 @@
 
       function isAdminUser(user) {
         return Boolean(user && String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL);
+      }
+
+      function prefersReducedMotion() {
+        try {
+          return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        } catch {
+          return false;
+        }
+      }
+
+      // ==========================================================
+      // EFEK UI RINGAN: KPI COUNTER, NAV INDICATOR & FILTER SWAP
+      // ==========================================================
+      let kpiAnimFrameId = null;
+      let shouldAnimateKpi = false;
+      let shouldAnimateTabPanel = false;
+      let shouldSlideNavIndicator = false;
+      let prevNavIndicatorRect = null;
+      let filterSwapTimerId = null;
+
+      function cancelKpiAnimation() {
+        if (kpiAnimFrameId !== null) {
+          cancelAnimationFrame(kpiAnimFrameId);
+          kpiAnimFrameId = null;
+        }
+      }
+
+      function clearFilterSwapTimer() {
+        if (filterSwapTimerId !== null) {
+          clearTimeout(filterSwapTimerId);
+          filterSwapTimerId = null;
+        }
+      }
+
+      function formatKpiValue(val, fmt) {
+        return fmt === 'rp' ? formatRp(val) : String(Math.round(Number(val) || 0));
+      }
+
+      function animateKpiCounters() {
+        cancelKpiAnimation();
+        const els = Array.from(document.querySelectorAll('.kpi-counter[data-kpi-target]'));
+        if (!els.length) return;
+
+        const items = els.map(el => ({
+          el,
+          target: Math.max(0, Math.round(Number(el.dataset.kpiTarget) || 0)),
+          fmt: el.dataset.kpiFormat === 'rp' ? 'rp' : 'int'
+        }));
+
+        const hasNonZero = items.some(item => item.target > 0);
+        if (!hasNonZero || prefersReducedMotion()) {
+          items.forEach(({ el, target, fmt }) => {
+            el.textContent = formatKpiValue(target, fmt);
+          });
+          return;
+        }
+
+        items.forEach(({ el, fmt }) => {
+          el.textContent = formatKpiValue(0, fmt);
+        });
+
+        const startTime = performance.now();
+        function tick(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, Math.max(0, elapsed / KPI_ANIM_DURATION_MS));
+          const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+
+          items.forEach(({ el, target, fmt }) => {
+            if (!el.isConnected) return;
+            const current = progress >= 1 ? target : Math.round(target * eased);
+            el.textContent = formatKpiValue(current, fmt);
+          });
+
+          if (progress < 1) {
+            kpiAnimFrameId = requestAnimationFrame(tick);
+          } else {
+            kpiAnimFrameId = null;
+          }
+        }
+
+        kpiAnimFrameId = requestAnimationFrame(tick);
+      }
+
+      function captureNavIndicatorRect() {
+        const nav = document.getElementById('admin-nav-tabs');
+        if (!nav) {
+          prevNavIndicatorRect = null;
+          return;
+        }
+        const activeBtn = nav.querySelector('.nav-tab-btn[data-active="true"]');
+        if (!activeBtn) {
+          prevNavIndicatorRect = null;
+          return;
+        }
+        prevNavIndicatorRect = {
+          left: activeBtn.offsetLeft,
+          width: activeBtn.offsetWidth,
+          top: activeBtn.offsetTop,
+          height: activeBtn.offsetHeight
+        };
+      }
+
+      function syncNavIndicator(animate = false) {
+        const nav = document.getElementById('admin-nav-tabs');
+        const indicator = document.getElementById('nav-tab-indicator');
+        if (!nav || !indicator) return;
+
+        const activeBtn = nav.querySelector('.nav-tab-btn[data-active="true"]');
+        if (!activeBtn) {
+          indicator.style.opacity = '0';
+          return;
+        }
+
+        const targetLeft = activeBtn.offsetLeft;
+        const targetWidth = activeBtn.offsetWidth;
+        const targetTop = activeBtn.offsetTop;
+        const targetHeight = activeBtn.offsetHeight;
+        const canSlide = animate && prevNavIndicatorRect && !prefersReducedMotion();
+
+        if (canSlide) {
+          indicator.style.transition = 'none';
+          indicator.style.opacity = '1';
+          indicator.style.top = `${prevNavIndicatorRect.top}px`;
+          indicator.style.height = `${prevNavIndicatorRect.height}px`;
+          indicator.style.width = `${prevNavIndicatorRect.width}px`;
+          indicator.style.transform = `translate3d(${prevNavIndicatorRect.left}px, 0, 0)`;
+          void indicator.offsetWidth;
+          indicator.style.transition = '';
+          indicator.style.top = `${targetTop}px`;
+          indicator.style.height = `${targetHeight}px`;
+          indicator.style.width = `${targetWidth}px`;
+          indicator.style.transform = `translate3d(${targetLeft}px, 0, 0)`;
+        } else {
+          indicator.style.transition = 'none';
+          indicator.style.opacity = '1';
+          indicator.style.top = `${targetTop}px`;
+          indicator.style.height = `${targetHeight}px`;
+          indicator.style.width = `${targetWidth}px`;
+          indicator.style.transform = `translate3d(${targetLeft}px, 0, 0)`;
+          void indicator.offsetWidth;
+          indicator.style.transition = '';
+        }
+
+        prevNavIndicatorRect = null;
+      }
+
+      function scrollActiveNavTabIntoView() {
+        const nav = document.getElementById('admin-nav-tabs');
+        const activeBtn = nav ? nav.querySelector('.nav-tab-btn[data-active="true"]') : null;
+        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
+          try {
+            activeBtn.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
+          } catch {}
+        }
+      }
+
+      function syncFilterChipClasses() {
+        document.querySelectorAll('.filter-chip[data-stage]').forEach(chip => {
+          const isActive = chip.dataset.stage === ui.filterStage;
+          chip.classList.toggle('is-active', isActive);
+          chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
+        });
+      }
+
+      function swapOrdersListSmooth() {
+        const wrap = document.getElementById('admin-orders-list');
+        if (!wrap) return;
+        clearFilterSwapTimer();
+        if (prefersReducedMotion()) {
+          wrap.classList.remove('is-swapping');
+          wrap.innerHTML = renderOrdersListHtml();
+          return;
+        }
+        wrap.classList.add('is-swapping');
+        filterSwapTimerId = setTimeout(() => {
+          filterSwapTimerId = null;
+          const target = document.getElementById('admin-orders-list');
+          if (!target) return;
+          target.innerHTML = renderOrdersListHtml();
+          void target.offsetWidth;
+          target.classList.remove('is-swapping');
+        }, 130);
+      }
+
+      function resetUiAnimationFlags() {
+        cancelKpiAnimation();
+        clearFilterSwapTimer();
+        shouldAnimateKpi = false;
+        shouldAnimateTabPanel = false;
+        shouldSlideNavIndicator = false;
+        prevNavIndicatorRect = null;
+      }
+
+      window.addEventListener('resize', () => {
+        if (isAdminUser(ui.user)) {
+          syncNavIndicator(false);
+        }
+      });
+
+      if (document.fonts && typeof document.fonts.ready?.then === 'function') {
+        document.fonts.ready.then(() => {
+          if (isAdminUser(ui.user)) {
+            syncNavIndicator(false);
+          }
+        }).catch(() => {});
       }
 
       // ==========================================================
@@ -296,6 +718,7 @@
           isIdleLoggingOut = true;
           stopIdleMonitor();
           destroyCharts();
+          resetUiAnimationFlags();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
@@ -586,6 +1009,48 @@
         return { text: formatDeadline(val), cls: 'text-slate-500 dark:text-slate-400', tag: '', ts };
       }
 
+      function renderStageBadge(stage) {
+        const map = {
+          'Antre / Menunggu DP': {
+            label: 'Antre / DP',
+            cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+            pulse: false
+          },
+          'Dikerjakan': {
+            label: 'Dikerjakan',
+            cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+            pulse: true
+          },
+          'Preview PDF (Watermark)': {
+            label: 'Preview PDF',
+            cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+            pulse: false
+          },
+          'Revisi Minor / Menunggu Pelunasan': {
+            label: 'Revisi / Sisa',
+            cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+            pulse: false
+          },
+          'Selesai & File Terkirim': {
+            label: 'Selesai',
+            cls: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800',
+            pulse: false
+          },
+          'Dibatalkan': {
+            label: 'Dibatalkan',
+            cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            pulse: false
+          }
+        };
+        const info = map[stage] || map['Antre / Menunggu DP'];
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${info.cls}" title="${esc(stage)}">
+            ${info.pulse ? '<span class="pulse-dot pulse-dot--sm" aria-hidden="true"></span>' : ''}
+            <span>${esc(info.label)}</span>
+          </span>
+        `;
+      }
+
       function toast(message, type = 'success') {
         const root = document.getElementById('toast-root');
         const el = document.createElement('div');
@@ -855,7 +1320,7 @@
               type="button"
               data-period="${p.key}"
               onclick="admin.setRevenuePeriod('${p.key}')"
-              class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition ${
+              class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
                 active
                   ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
                   : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
@@ -1206,7 +1671,7 @@
         const isInitialLoading = ui.loadingData && !state.orders.length;
 
         return `
-          <section class="space-y-4 fade-in" aria-label="Statistik dan Visualisasi Data">
+          <section class="space-y-4" aria-label="Statistik dan Visualisasi Data">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Statistik &amp; Visualisasi Data</h2>
@@ -1292,6 +1757,16 @@
         return { totalOrders, ongoingCount, verifiedRevenue, outstanding, mdrEst, pendingVerify };
       }
 
+      function getStageCounts() {
+        const counts = { ALL: state.orders.length };
+        STAGES.forEach(s => { counts[s.key] = 0; });
+        state.orders.forEach(o => {
+          const key = counts[o.stage] !== undefined ? o.stage : STAGES[0].key;
+          counts[key] += 1;
+        });
+        return counts;
+      }
+
       // SUPABASE DATA HELPERS
       async function loadAllData(silent = false) {
         if (!sb || !isAdminUser(ui.user)) return;
@@ -1320,6 +1795,9 @@
           state.orders = Array.isArray(ordersRes.data)
             ? ordersRes.data.map(mapOrder).filter(Boolean)
             : [];
+
+          // Efek 1: Picu count-up KPI saat data berhasil dimuat ulang
+          shouldAnimateKpi = true;
         } catch (err) {
           console.error('Gagal memuat data Supabase:', err);
           toast(`Gagal memuat data: ${err.message || 'kesalahan jaringan'}`, 'error');
@@ -1406,10 +1884,11 @@
         `;
       }
 
-      function renderHomeTab(m) {
+      function renderHomeTab(m, animateKpiNow) {
         const isInitialLoading = ui.loadingData && !state.orders.length;
         const showShortcutBanner = !isInitialLoading && (m.pendingVerify > 0 || m.ongoingCount > 0);
         const hasPendingVerify = m.pendingVerify > 0;
+        const startFromZero = animateKpiNow && !prefersReducedMotion();
 
         let shortcutTitle = '';
         let shortcutDesc = '';
@@ -1425,24 +1904,24 @@
         }
 
         return `
-          <div class="space-y-6 fade-in">
+          <div class="space-y-6 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
-                <div class="text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums">${m.totalOrders}</div>
+                <div class="kpi-counter text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums" data-kpi-target="${m.totalOrders}" data-kpi-format="int">${startFromZero ? '0' : m.totalOrders}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
-                <div class="text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums">${m.pendingVerify}</div>
+                <div class="kpi-counter text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums" data-kpi-target="${m.pendingVerify}" data-kpi-format="int">${startFromZero ? '0' : m.pendingVerify}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
-                <div class="text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums">${formatRp(m.verifiedRevenue)}</div>
+                <div class="kpi-counter text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums" data-kpi-target="${m.verifiedRevenue}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.verifiedRevenue)}</div>
                 <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(m.mdrEst)}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4">
+              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
                 <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
-                <div class="text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">${formatRp(m.outstanding)}</div>
+                <div class="kpi-counter text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums" data-kpi-target="${m.outstanding}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.outstanding)}</div>
               </div>
             </div>
 
@@ -1477,7 +1956,7 @@
         `;
       }
 
-      function renderDashboard() {
+      function renderDashboard(animateKpiNow) {
         const isDark = ui.theme === 'dark';
         const metrics = getDashboardMetrics();
 
@@ -1501,29 +1980,37 @@
                   </div>
                   <div class="leading-tight min-w-0">
                     <div class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">Admin — ${esc(state.settings.studioName || 'ZeroRev')}</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">${esc(ui.user?.email || ADMIN_EMAIL)} • Supabase Live</div>
+                    <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
+                      <span class="truncate">${esc(ui.user?.email || ADMIN_EMAIL)}</span>
+                      <span class="shrink-0 opacity-60">•</span>
+                      <span class="inline-flex items-center gap-1.5 shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">
+                        <span class="pulse-dot" aria-hidden="true"></span>
+                        <span>Supabase Live</span>
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <div class="flex items-center gap-2 shrink-0">
-                  <a href="index.html" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">Portal Klien</a>
-                  <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} title="Muat ulang data dari Supabase" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 disabled:opacity-50">${ui.loadingData ? 'Memuat...' : 'Muat Ulang'}</button>
-                  <button type="button" onclick="admin.toggleTheme()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold">${isDark ? '☀️' : '🌙'}</button>
-                  <button type="button" onclick="admin.logout()" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50">Keluar</button>
+                  <a href="index.html" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Portal Klien</a>
+                  <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} title="Muat ulang data dari Supabase" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition disabled:opacity-50">${ui.loadingData ? 'Memuat...' : 'Muat Ulang'}</button>
+                  <button type="button" onclick="admin.toggleTheme()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold transition">${isDark ? '☀️' : '🌙'}</button>
+                  <button type="button" onclick="admin.logout()" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">Keluar</button>
                 </div>
               </div>
-              <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
+              <nav id="admin-nav-tabs" aria-label="Menu Admin" class="relative flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
+                <span id="nav-tab-indicator" class="nav-tab-indicator" aria-hidden="true"></span>
                 ${tabs.map(t => {
                   const isActive = ui.tab === t.key;
                   const hasBadge = typeof t.badge === 'number';
                   return `
-                    <button type="button" onclick="admin.setTab('${t.key}')" class="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
+                    <button type="button" data-tab="${t.key}" data-active="${isActive ? 'true' : 'false'}" onclick="admin.setTab('${t.key}')" class="nav-tab-btn whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold ${
                       isActive
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
+                        ? 'text-white'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
                     }">
                       <span>${t.label}</span>
                       ${hasBadge ? `
-                        <span class="inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                        <span class="nav-tab-badge inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold tabular-nums ${
                           isActive
                             ? 'bg-white/20 text-white'
                             : (t.badge > 0
@@ -1539,7 +2026,7 @@
           </header>
 
           <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 space-y-6">
-            ${ui.tab === 'home' ? renderHomeTab(metrics) : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
+            ${ui.tab === 'home' ? renderHomeTab(metrics, animateKpiNow) : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
           </main>
         `;
       }
@@ -1571,9 +2058,15 @@
         }
 
         if (!filtered.length) {
+          let emptyText = 'Belum ada pesanan di database Supabase.';
+          if (q) {
+            emptyText = `Tidak ada pesanan cocok dengan "${esc(ui.search)}".`;
+          } else if (ui.filterStage !== 'ALL') {
+            emptyText = `Tidak ada pesanan dengan status "${esc(ui.filterStage)}".`;
+          }
           return `
             <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs sm:text-sm text-slate-500">
-              ${q ? `Tidak ada pesanan cocok dengan "${esc(ui.search)}".` : 'Belum ada pesanan di database Supabase.'}
+              ${emptyText}
             </div>
           `;
         }
@@ -1597,6 +2090,7 @@
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
                     <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
+                    ${renderStageBadge(o.stage)}
                     <span class="text-xs font-bold text-slate-500">${esc(o.createdLabel || '')}</span>
                     <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${channelLabel}</span>
                     ${express ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">EXPRESS</span>` : ''}
@@ -1702,10 +2196,10 @@
 
               <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700">+ Catatan Progres</button>
-                  ${waClientUrl ? `<a href="${waClientUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Chat WA Klien</a>` : ''}
+                  <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition">+ Catatan Progres</button>
+                  ${waClientUrl ? `<a href="${waClientUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Chat WA Klien</a>` : ''}
                 </div>
-                <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50">Hapus</button>
+                <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">Hapus</button>
               </div>
             </article>
           `;
@@ -1713,23 +2207,42 @@
       }
 
       function renderOrdersTab() {
+        const counts = getStageCounts();
         return `
-          <div class="space-y-4 fade-in">
+          <div class="space-y-4 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div class="flex flex-col lg:flex-row gap-3">
-              <input id="admin-search-input" type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, WA, judul, kampus..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              <input id="admin-search-input" type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, WA, judul, kampus..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
               <div class="flex flex-wrap gap-2">
-                <select onchange="admin.setFilterStage(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold">
-                  <option value="ALL" ${ui.filterStage === 'ALL' ? 'selected' : ''}>Semua Status</option>
-                  ${STAGES.map(s => `<option value="${esc(s.key)}" ${ui.filterStage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
-                </select>
-                <select onchange="admin.setSortBy(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold">
+                <select onchange="admin.setSortBy(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold transition">
                   <option value="newest" ${ui.sortBy === 'newest' ? 'selected' : ''}>Urut: Terbaru</option>
                   <option value="deadline" ${ui.sortBy === 'deadline' ? 'selected' : ''}>Urut: Deadline Terdekat</option>
                 </select>
-                <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold">Backup JSON</button>
+                <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">Backup JSON</button>
               </div>
             </div>
-            <div id="admin-orders-list" class="space-y-4">${renderOrdersListHtml()}</div>
+
+            <div class="flex items-center gap-2 overflow-x-auto py-1 -mx-1 px-1 no-scrollbar" role="group" aria-label="Filter status pesanan">
+              ${FILTER_CHIPS.map(chip => {
+                const isActive = ui.filterStage === chip.key;
+                const count = counts[chip.key] ?? 0;
+                return `
+                  <button
+                    type="button"
+                    data-stage="${esc(chip.key)}"
+                    aria-pressed="${isActive ? 'true' : 'false'}"
+                    title="${esc(chip.fullLabel)}"
+                    onclick="admin.setFilterStage(this.dataset.stage)"
+                    class="filter-chip ${isActive ? 'is-active' : ''}"
+                  >
+                    <span class="filter-chip-dot" style="background-color:${chip.dotColor}" aria-hidden="true"></span>
+                    <span>${esc(chip.label)}</span>
+                    <span class="filter-chip-count">${count}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
+
+            <div id="admin-orders-list" class="orders-list-animated space-y-4">${renderOrdersListHtml()}</div>
           </div>
         `;
       }
@@ -1762,7 +2275,7 @@
           ['expressPercent', 'Biaya Express < 24 Jam (%)']
         ];
         return `
-          <form onsubmit="admin.saveRates(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 fade-in">
+          <form onsubmit="admin.saveRates(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan Tarif Layanan</h2>
               <p class="text-xs text-slate-500">Perubahan langsung tersimpan ke Supabase dan otomatis berlaku di kalkulator Portal Klien semua perangkat.</p>
@@ -1775,7 +2288,7 @@
                 </div>
               `).join('')}
             </div>
-            <button type="submit" ${ui.savingRates ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-60 disabled:cursor-wait">
+            <button type="submit" ${ui.savingRates ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
               ${ui.savingRates ? 'Menyimpan...' : 'Simpan Tarif'}
             </button>
           </form>
@@ -1787,7 +2300,7 @@
         const danaSrc = safeImageSrc(s.danaQrisImage);
         const briSrc = safeImageSrc(s.briQrisImage);
         return `
-          <form onsubmit="admin.saveSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 fade-in">
+          <form onsubmit="admin.saveSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS &amp; WhatsApp</h2>
               <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.</p>
@@ -1848,7 +2361,7 @@
                 ` : ''}
               </div>
             </div>
-            <button type="submit" ${ui.savingSettings ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold disabled:opacity-60 disabled:cursor-wait">
+            <button type="submit" ${ui.savingSettings ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
               ${ui.savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
             </button>
           </form>
@@ -1857,19 +2370,39 @@
 
       function render() {
         const root = document.getElementById('admin-root');
+        clearFilterSwapTimer();
+        cancelKpiAnimation();
+
         if (!ui.authReady) {
           destroyCharts();
           root.innerHTML = renderLoadingScreen();
         } else if (isAdminUser(ui.user)) {
           stopLockoutTicker();
-          root.innerHTML = renderDashboard();
-          if (ui.tab === 'home' && ui.showCharts) {
-            renderCharts();
+          const animateKpiNow = ui.tab === 'home' && shouldAnimateKpi && !ui.loadingData;
+          const slideNavNow = shouldSlideNavIndicator;
+          shouldSlideNavIndicator = false;
+
+          root.innerHTML = renderDashboard(animateKpiNow);
+          shouldAnimateTabPanel = false;
+
+          syncNavIndicator(slideNavNow);
+
+          if (ui.tab === 'home') {
+            if (animateKpiNow) {
+              shouldAnimateKpi = false;
+              animateKpiCounters();
+            }
+            if (ui.showCharts) {
+              renderCharts();
+            } else {
+              destroyCharts();
+            }
           } else {
             destroyCharts();
           }
         } else {
           destroyCharts();
+          resetUiAnimationFlags();
           root.innerHTML = renderLogin();
           syncLockoutTicker();
         }
@@ -1929,6 +2462,7 @@
             resetLockout();
             ui.user = data.user;
             ui.tab = 'home';
+            shouldAnimateTabPanel = true;
             startIdleMonitor();
             toast('Berhasil masuk ke Admin Panel!');
             await loadAllData();
@@ -1949,6 +2483,7 @@
         async logout() {
           stopIdleMonitor();
           destroyCharts();
+          resetUiAnimationFlags();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
@@ -1963,24 +2498,40 @@
           toast('Data terbaru berhasil dimuat.');
         },
         setTab(tab) {
+          if (!['home', 'orders', 'rates', 'qris'].includes(tab)) return;
+          if (ui.tab === tab) return;
+          captureNavIndicatorRect();
           ui.tab = tab;
+          shouldAnimateTabPanel = true;
+          shouldSlideNavIndicator = true;
+          if (tab === 'home') {
+            shouldAnimateKpi = true;
+          }
           render();
+          scrollActiveNavTabIntoView();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         },
         setSearch(val) {
           ui.search = val;
+          clearFilterSwapTimer();
           const wrap = document.getElementById('admin-orders-list');
-          if (wrap) wrap.innerHTML = renderOrdersListHtml();
+          if (wrap) {
+            wrap.classList.remove('is-swapping');
+            wrap.innerHTML = renderOrdersListHtml();
+          }
         },
         setFilterStage(val) {
-          ui.filterStage = val;
-          const wrap = document.getElementById('admin-orders-list');
-          if (wrap) wrap.innerHTML = renderOrdersListHtml();
+          const validKey = FILTER_CHIPS.some(c => c.key === val) ? val : 'ALL';
+          if (ui.filterStage === validKey) return;
+          ui.filterStage = validKey;
+          syncFilterChipClasses();
+          swapOrdersListSmooth();
         },
         setSortBy(val) {
-          ui.sortBy = val === 'deadline' ? 'deadline' : 'newest';
-          const wrap = document.getElementById('admin-orders-list');
-          if (wrap) wrap.innerHTML = renderOrdersListHtml();
+          const next = val === 'deadline' ? 'deadline' : 'newest';
+          if (ui.sortBy === next) return;
+          ui.sortBy = next;
+          swapOrdersListSmooth();
         },
         async updateStage(orderId, stage) {
           const o = state.orders.find(x => x.id === orderId);
@@ -2314,6 +2865,7 @@
           if (event === 'SIGNED_OUT') {
             stopIdleMonitor();
             destroyCharts();
+            resetUiAnimationFlags();
             ui.user = null;
             ui.tab = 'home';
             state = getDefaultState();
@@ -2321,6 +2873,7 @@
           } else if (session?.user && !isAdminUser(session.user)) {
             stopIdleMonitor();
             destroyCharts();
+            resetUiAnimationFlags();
             sb.auth.signOut().catch(() => {});
             ui.user = null;
             ui.tab = 'home';
