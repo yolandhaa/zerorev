@@ -285,6 +285,350 @@
       }
     }
   </style>
+
+  <style id="zerorev-bento-dark-theme">
+    /* ==========================================================================
+       ZeroRev Admin — Dark Mode + Bento Grid Theme
+       ========================================================================== */
+    :root {
+      --bento-page-bg: #f8fafc;
+      --bento-card-bg: #ffffff;
+      --bento-card-bg-alt: #f8fafc;
+      --bento-card-hover: #ffffff;
+      --bento-border: rgba(15, 23, 42, 0.08);
+      --bento-border-hover: rgba(15, 23, 42, 0.16);
+      --bento-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.12);
+      --bento-shadow-hover: 0 14px 28px -18px rgba(15, 23, 42, 0.18);
+      --bento-radius: 1rem; /* rounded-2xl */
+      --bento-muted: #64748b;
+      --bento-heading: #0f172a;
+    }
+
+    html.dark {
+      --bento-page-bg: #0f172a;
+      --bento-card-bg: #1e293b;
+      --bento-card-bg-deep: #162033;
+      --bento-card-hover: #243247;
+      --bento-border: rgba(255, 255, 255, 0.08);
+      --bento-border-hover: rgba(255, 255, 255, 0.15);
+      --bento-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.04),
+        0 14px 32px -18px rgba(2, 6, 23, 0.72);
+      --bento-shadow-hover:
+        inset 0 1px 0 rgba(255, 255, 255, 0.07),
+        0 18px 38px -18px rgba(2, 6, 23, 0.85);
+      --bento-muted: #94a3b8;
+      --bento-heading: #f1f5f9;
+    }
+
+    /* Latar utama & header gelap yang tenang di mata */
+    html.dark body.min-h-screen {
+      background-color: var(--bento-page-bg);
+      background-image: radial-gradient(
+        900px 420px at 50% -120px,
+        rgba(56, 189, 248, 0.06),
+        transparent 70%
+      );
+      color: var(--bento-heading);
+    }
+
+    html.dark header.sticky {
+      background-color: rgba(15, 23, 42, 0.86);
+      border-bottom: 1px solid var(--bento-border);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    /* --------------------------------------------------------------------------
+       1. Struktur Bento Grid Modular (Tab Beranda)
+       -------------------------------------------------------------------------- */
+    .bento-dashboard {
+      display: flex;
+      flex-direction: column;
+      gap: 1.25rem;
+    }
+
+    .bento-kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 1rem;
+    }
+
+    @media (min-width: 640px) {
+      .bento-kpi-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (min-width: 1024px) {
+      .bento-kpi-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .bento-charts-grid {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+      gap: 1rem;
+      align-items: stretch;
+    }
+
+    @media (min-width: 1024px) {
+      .bento-charts-grid {
+        grid-template-columns: repeat(12, minmax(0, 1fr));
+      }
+      .bento-chart-card--full {
+        grid-column: span 12 / span 12;
+      }
+      .bento-chart-card--primary {
+        grid-column: span 7 / span 7;
+      }
+      .bento-chart-card--secondary {
+        grid-column: span 5 / span 5;
+      }
+    }
+
+    /* Permukaan kartu Bento dasar */
+    .bento-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: var(--bento-radius);
+      background-color: var(--bento-card-bg);
+      border: 1px solid var(--bento-border);
+      box-shadow: var(--bento-shadow);
+      transition:
+        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
+        border-color 0.22s ease,
+        background-color 0.22s ease,
+        box-shadow 0.22s ease;
+    }
+
+    html.dark .bento-card {
+      background: linear-gradient(
+        180deg,
+        rgba(30, 41, 59, 0.94) 0%,
+        rgba(15, 23, 42, 0.96) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: var(--bento-shadow);
+    }
+
+    html.dark .bento-card:hover {
+      border-color: var(--bento-border-hover);
+      box-shadow: var(--bento-shadow-hover);
+    }
+
+    /* --------------------------------------------------------------------------
+       2. Kartu KPI & Hierarki Visual Berbasis Aksen Lembut
+       -------------------------------------------------------------------------- */
+    .bento-kpi {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      min-height: 7.25rem;
+      padding: 1.15rem 1.25rem;
+      --kpi-accent: #60a5fa;
+      --kpi-text-light: #2563eb;
+      --kpi-text-dark: #93c5fd;
+      --kpi-glow-light: rgba(59, 130, 246, 0.08);
+      --kpi-glow-dark: rgba(96, 165, 250, 0.14);
+      --kpi-ring-dark: rgba(96, 165, 250, 0.28);
+    }
+
+    /* Garis aksen tipis di tepi atas kartu */
+    .bento-kpi::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--kpi-accent) 0%, transparent 82%);
+      opacity: 0.78;
+      pointer-events: none;
+    }
+
+    /* Pendar lembut di pojok kanan atas (tidak menyilaukan) */
+    .bento-kpi::after {
+      content: "";
+      position: absolute;
+      top: -2.25rem;
+      right: -2.25rem;
+      width: 7.5rem;
+      height: 7.5rem;
+      border-radius: 9999px;
+      background: radial-gradient(circle, var(--kpi-glow-light) 0%, transparent 70%);
+      pointer-events: none;
+      transition: transform 0.3s ease, opacity 0.3s ease;
+    }
+
+    html.dark .bento-kpi::after {
+      background: radial-gradient(circle, var(--kpi-glow-dark) 0%, transparent 70%);
+    }
+
+    .bento-kpi:hover {
+      transform: translateY(-2px);
+    }
+
+    html.dark .bento-kpi:hover {
+      border-color: var(--kpi-ring-dark);
+    }
+
+    .bento-kpi:hover::after {
+      transform: scale(1.12);
+    }
+
+    /* Label KPI dengan titik indikator warna */
+    .bento-kpi .bento-kpi-label,
+    .bento-kpi > div:first-child {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.025em;
+      text-transform: uppercase;
+      color: var(--bento-muted);
+      position: relative;
+      z-index: 1;
+    }
+
+    .bento-kpi .bento-kpi-label::before,
+    .bento-kpi > div:first-child::before {
+      content: "";
+      width: 0.5rem;
+      height: 0.5rem;
+      border-radius: 9999px;
+      background-color: var(--kpi-accent);
+      box-shadow: 0 0 0 3px var(--kpi-glow-light);
+      flex-shrink: 0;
+    }
+
+    html.dark .bento-kpi .bento-kpi-label::before,
+    html.dark .bento-kpi > div:first-child::before {
+      box-shadow: 0 0 0 3px var(--kpi-glow-dark);
+    }
+
+    /* Angka KPI menonjol & mudah dipindai sekilas */
+    .bento-kpi.bento-card .kpi-counter {
+      position: relative;
+      z-index: 1;
+      margin-top: 0.65rem;
+      font-size: 1.65rem;
+      line-height: 1.15;
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      color: var(--kpi-text-light);
+    }
+
+    html.dark .bento-kpi.bento-card .kpi-counter {
+      color: var(--kpi-text-dark);
+    }
+
+    /* Sub-teks pendukung (misal: Est. MDR) */
+    .bento-kpi .bento-kpi-meta {
+      position: relative;
+      z-index: 1;
+      margin-top: 0.35rem;
+      font-size: 0.7rem;
+      color: var(--bento-muted);
+    }
+
+    /* Variasi Aksen 4 Kartu KPI */
+    /* 1) Total Pesanan — Biru Lembut */
+    .bento-kpi--blue {
+      --kpi-accent: #60a5fa;
+      --kpi-text-light: #1d4ed8;
+      --kpi-text-dark: #93c5fd;
+      --kpi-glow-light: rgba(59, 130, 246, 0.1);
+      --kpi-glow-dark: rgba(96, 165, 250, 0.15);
+      --kpi-ring-dark: rgba(96, 165, 250, 0.3);
+    }
+
+    /* 2) Perlu Verifikasi Bayar — Kuning / Amber Lembut */
+    .bento-kpi--amber {
+      --kpi-accent: #fbbf24;
+      --kpi-text-light: #b45309;
+      --kpi-text-dark: #fcd34d;
+      --kpi-glow-light: rgba(245, 158, 11, 0.11);
+      --kpi-glow-dark: rgba(251, 191, 36, 0.14);
+      --kpi-ring-dark: rgba(251, 191, 36, 0.3);
+    }
+
+    /* 3) Pemasukan Terverifikasi — Hijau Emerald Lembut */
+    .bento-kpi--emerald {
+      --kpi-accent: #34d399;
+      --kpi-text-light: #047857;
+      --kpi-text-dark: #6ee7b7;
+      --kpi-glow-light: rgba(16, 185, 129, 0.1);
+      --kpi-glow-dark: rgba(52, 211, 153, 0.14);
+      --kpi-ring-dark: rgba(52, 211, 153, 0.3);
+    }
+
+    /* 4) Piutang Aktif — Merah / Rose Lembut */
+    .bento-kpi--rose {
+      --kpi-accent: #fb7185;
+      --kpi-text-light: #be123c;
+      --kpi-text-dark: #fda4af;
+      --kpi-glow-light: rgba(244, 63, 94, 0.1);
+      --kpi-glow-dark: rgba(251, 113, 133, 0.14);
+      --kpi-ring-dark: rgba(251, 113, 133, 0.3);
+    }
+
+    /* --------------------------------------------------------------------------
+       3. Kartu Grafik Chart.js & Kontrol Periode
+       -------------------------------------------------------------------------- */
+    .bento-chart-card {
+      padding: 1.25rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    html.dark .bento-chart-card {
+      background: linear-gradient(
+        180deg,
+        rgba(30, 41, 59, 0.84) 0%,
+        rgba(15, 23, 42, 0.96) 100%
+      );
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    /* Segmented control periode grafik (#revenue-period-tabs) */
+    html.dark #revenue-period-tabs {
+      background-color: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 0.75rem;
+    }
+
+    html.dark #revenue-period-tabs button[data-period] {
+      color: #94a3b8;
+    }
+
+    html.dark #revenue-period-tabs button[data-period]:hover {
+      color: #f1f5f9;
+    }
+
+    html.dark #revenue-period-tabs button.shadow-sm {
+      background-color: #1e293b;
+      color: #93c5fd;
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    /* Penyelarasan banner pintasan di bagian bawah Tab Beranda */
+    html.dark .bento-shortcut {
+      border-radius: var(--bento-radius);
+      border-color: rgba(255, 255, 255, 0.08);
+      box-shadow: var(--bento-shadow);
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .bento-card,
+      .bento-kpi,
+      .bento-kpi::after {
+        transition: none !important;
+        transform: none !important;
+      }
+    }
+  </style>
 </head>
 <body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
 
@@ -1124,10 +1468,10 @@
           isDark: dark,
           text: dark ? '#CBD5E1' : '#334155',
           mutedText: dark ? '#94A3B8' : '#64748B',
-          grid: dark ? 'rgba(51, 65, 85, 0.55)' : 'rgba(226, 232, 240, 0.85)',
-          border: dark ? '#0F172A' : '#FFFFFF',
+          grid: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
+          border: dark ? '#162033' : '#FFFFFF',
           tooltipBg: dark ? '#1E293B' : '#0F172A',
-          tooltipBorder: dark ? '#334155' : '#1E293B',
+          tooltipBorder: dark ? 'rgba(255, 255, 255, 0.12)' : '#1E293B',
           tooltipTitle: '#F8FAFC',
           tooltipBody: '#E2E8F0',
           emptyArc: dark ? '#1E293B' : '#E2E8F0',
@@ -1655,7 +1999,7 @@
         if (typeof window.Chart !== 'function') {
           destroyCharts();
           grid.innerHTML = `
-            <div class="lg:col-span-12 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 text-center text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-200">
+            <div class="bento-card bento-chart-card--full lg:col-span-12 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 text-center text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-200">
               Library Chart.js gagal dimuat dari CDN. Periksa koneksi internet lalu tekan <b>Muat Ulang</b>.
             </div>
           `;
@@ -1683,14 +2027,14 @@
             </div>
 
             ${ui.showCharts ? `
-              <div id="stats-charts-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div id="stats-charts-grid" class="bento-charts-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
                 ${isInitialLoading ? `
-                  <div class="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+                  <div class="bento-card bento-chart-card--full lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
                     <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
                     <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Menyiapkan grafik statistik dari Supabase...</div>
                   </div>
                 ` : `
-                  <div class="lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                  <div class="bento-card bento-chart-card bento-chart-card--full lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div class="space-y-0.5 min-w-0">
                         <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Pemasukan Keuangan Terverifikasi</h3>
@@ -1705,7 +2049,7 @@
                     </div>
                   </div>
 
-                  <div class="lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                  <div class="bento-card bento-chart-card bento-chart-card--primary lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                       <div class="space-y-0.5">
                         <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Jumlah Orderan per Kategori Layanan</h3>
@@ -1718,7 +2062,7 @@
                     </div>
                   </div>
 
-                  <div class="lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col">
+                  <div class="bento-card bento-chart-card bento-chart-card--secondary lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col">
                     <div class="space-y-0.5">
                       <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Status Pengerjaan</h3>
                       <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi status seluruh pesanan saat ini.</p>
@@ -1818,7 +2162,7 @@
       function renderLoadingScreen() {
         return `
           <div class="min-h-screen flex items-center justify-center p-4">
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-8 py-7 text-center space-y-3 shadow-sm">
+            <div class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-8 py-7 text-center space-y-3 shadow-sm">
               <div class="w-7 h-7 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
               <div class="text-xs font-bold text-slate-600 dark:text-slate-300">Memeriksa sesi admin...</div>
             </div>
@@ -1839,7 +2183,7 @@
             <button type="button" onclick="admin.toggleTheme()" class="fixed top-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm">
               ${isDark ? '☀️ Terang' : '🌙 Gelap'}
             </button>
-            <div class="w-full max-w-sm bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-7 shadow-xl space-y-5 fade-in">
+            <div class="w-full max-w-sm bento-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-7 shadow-xl space-y-5 fade-in">
               <div class="text-center space-y-2">
                 <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
@@ -1904,23 +2248,23 @@
         }
 
         return `
-          <div class="space-y-6 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
+          <div class="bento-dashboard space-y-6 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+            <div class="bento-kpi-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div class="bento-card bento-kpi bento-kpi--blue bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
                 <div class="kpi-counter text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums" data-kpi-target="${m.totalOrders}" data-kpi-format="int">${startFromZero ? '0' : m.totalOrders}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
+              <div class="bento-card bento-kpi bento-kpi--amber bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
                 <div class="kpi-counter text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums" data-kpi-target="${m.pendingVerify}" data-kpi-format="int">${startFromZero ? '0' : m.pendingVerify}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
+              <div class="bento-card bento-kpi bento-kpi--emerald bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
                 <div class="kpi-counter text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums" data-kpi-target="${m.verifiedRevenue}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.verifiedRevenue)}</div>
-                <div class="text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(m.mdrEst)}</div>
+                <div class="bento-kpi-meta text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(m.mdrEst)}</div>
               </div>
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
+              <div class="bento-card bento-kpi bento-kpi--rose bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
                 <div class="kpi-counter text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums" data-kpi-target="${m.outstanding}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.outstanding)}</div>
               </div>
             </div>
@@ -1928,7 +2272,7 @@
             ${renderStatsSection()}
 
             ${showShortcutBanner ? `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border shadow-sm ${
+              <div class="bento-shortcut flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border shadow-sm ${
                 hasPendingVerify
                   ? 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/80'
                   : 'bg-indigo-50/80 dark:bg-indigo-950/35 border-indigo-200 dark:border-indigo-800/80'
@@ -2034,7 +2378,7 @@
       function renderOrdersListHtml() {
         if (ui.loadingData && !state.orders.length) {
           return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+            <div class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
               <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
               <div class="text-xs font-bold text-slate-500">Memuat daftar pesanan dari Supabase...</div>
             </div>
@@ -2085,7 +2429,7 @@
           const channelLabel = o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
 
           return `
-            <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 ${isBusy ? 'opacity-70 pointer-events-none' : ''}">
+            <article class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 ${isBusy ? 'opacity-70 pointer-events-none' : ''}">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
@@ -2275,7 +2619,7 @@
           ['expressPercent', 'Biaya Express < 24 Jam (%)']
         ];
         return `
-          <form onsubmit="admin.saveRates(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+          <form onsubmit="admin.saveRates(event)" class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan Tarif Layanan</h2>
               <p class="text-xs text-slate-500">Perubahan langsung tersimpan ke Supabase dan otomatis berlaku di kalkulator Portal Klien semua perangkat.</p>
@@ -2300,7 +2644,7 @@
         const danaSrc = safeImageSrc(s.danaQrisImage);
         const briSrc = safeImageSrc(s.briQrisImage);
         return `
-          <form onsubmit="admin.saveSettings(event)" class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+          <form onsubmit="admin.saveSettings(event)" class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
               <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS &amp; WhatsApp</h2>
               <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.</p>
