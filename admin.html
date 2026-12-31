@@ -327,7 +327,7 @@
       }
 
       // ==========================================================
-      // DATA & HELPER SUPABASE (TIDAK DIUBAH)
+      // DATA & HELPER SUPABASE
       // ==========================================================
       function getDefaultState() {
         return {
@@ -350,12 +350,14 @@
             tbBase: 0, tbPerUnit: 10000,
             logbookMin: 15000, logbookPerUnit: 3000,
             pptBase: 0, pptPerUnit: 3000,
+            formulirLpBase: 0, formulirLpPerUnit: 4000,
             paperA4Fee: 0, paperA5Fee: 5000, paperF4Fee: 3000,
             addonPageNumberPerPage: 1000,
             addonMendeleyPer10: 15000,
             addonExcelFlat: 20000,
             addonBaganPerItem: 12000,
             addonEquationFlat: 15000,
+            addonOlahDataPerModul: 15000,
             addonBundelLogbook: 15000,
             expressPercent: 50
           },
@@ -387,6 +389,8 @@
           logbookPerUnit: toNum(rr.logbookPerUnit, def.rates.logbookPerUnit),
           pptBase: toNum(rr.pptBase, def.rates.pptBase),
           pptPerUnit: toNum(rr.pptPerUnit, def.rates.pptPerUnit),
+          formulirLpBase: toNum(rr.formulirLpBase, def.rates.formulirLpBase),
+          formulirLpPerUnit: toNum(rr.formulirLpPerUnit, def.rates.formulirLpPerUnit),
           paperA4Fee: toNum(rr.paperA4Fee, def.rates.paperA4Fee),
           paperA5Fee: toNum(rr.paperA5Fee, def.rates.paperA5Fee),
           paperF4Fee: toNum(rr.paperF4Fee, def.rates.paperF4Fee),
@@ -395,6 +399,7 @@
           addonExcelFlat: toNum(rr.addonExcelFlat, def.rates.addonExcelFlat),
           addonBaganPerItem: toNum(rr.addonBaganPerItem, def.rates.addonBaganPerItem),
           addonEquationFlat: toNum(rr.addonEquationFlat, def.rates.addonEquationFlat),
+          addonOlahDataPerModul: toNum(rr.addonOlahDataPerModul, def.rates.addonOlahDataPerModul),
           addonBundelLogbook: toNum(rr.addonBundelLogbook, def.rates.addonBundelLogbook),
           expressPercent: toNum(rr.expressPercent, def.rates.expressPercent)
         };
@@ -955,6 +960,8 @@
           ['logbookPerUnit', 'Logbook (per Lembar)'],
           ['pptBase', 'PPT (Biaya Dasar)'],
           ['pptPerUnit', 'PPT Presentasi (per Slide)'],
+          ['formulirLpBase', 'Formulir LP Tulis — PKG-6 (Biaya Dasar)'],
+          ['formulirLpPerUnit', 'Formulir LP Tulis — PKG-6 (per Halaman)'],
           ['paperA4Fee', 'Tambahan Kertas A4'],
           ['paperA5Fee', 'Tambahan Kertas A5'],
           ['paperF4Fee', 'Tambahan Kertas Folio / F4'],
@@ -963,6 +970,7 @@
           ['addonExcelFlat', 'Add-on Tabel & Grafik Excel'],
           ['addonBaganPerItem', 'Add-on Bagan / Flowchart (per Item)'],
           ['addonEquationFlat', 'Add-on Equation / Rumus'],
+          ['addonOlahDataPerModul', 'Add-on Olah Data & Perhitungan Tabel — ADD-6 (per Modul)'],
           ['addonBundelLogbook', 'Add-on Bundel Logbook TB'],
           ['expressPercent', 'Biaya Express < 24 Jam (%)']
         ];
