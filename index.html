@@ -47,7 +47,8 @@
       background-color: #F8FAFC;
       color: #0F172A;
       margin: 0;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      transition: background-color 0.22s ease, color 0.22s ease;
+      -webkit-font-smoothing: antialiased;
     }
     html.dark body {
       background-color: #020617;
@@ -61,25 +62,80 @@
     html.dark ::-webkit-scrollbar-thumb { background: #334155; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .fade-in { animation: fadeIn 0.2s ease-out; }
-    @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
+
+    /* Smooth View & Card Transitions (Anti-Flicker) */
+    .fade-in {
+      animation: softFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes softFadeIn {
+      from { opacity: 0.01; transform: translateY(5px); }
       to { opacity: 1; transform: translateY(0); }
+    }
+
+    .bento-card {
+      border-radius: 1rem;
+      transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease,
+                  background-color 0.2s ease;
+    }
+    .bento-interactive:hover {
+      transform: translateY(-2px);
+    }
+    .bento-interactive:active {
+      transform: translateY(0);
+    }
+
+    .chip-transition {
+      transition: background-color 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+                  color 0.2s ease,
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease,
+                  transform 0.15s ease;
+    }
+    .chip-transition:active {
+      transform: scale(0.97);
+    }
+
+    /* Smooth Expand / Collapse Accordion for Activity Logs */
+    .logs-accordion {
+      display: grid;
+      grid-template-rows: 0fr;
+      opacity: 0;
+      transition: grid-template-rows 0.26s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease;
+    }
+    .logs-accordion.is-open {
+      grid-template-rows: 1fr;
+      opacity: 1;
+    }
+    .logs-accordion-inner {
+      overflow: hidden;
+    }
+    .chevron-rotate {
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .chevron-rotate.is-open {
+      transform: rotate(180deg);
+    }
+
+    /* Tracking Cards Soft Crossfade */
+    .cards-fade {
+      transition: opacity 0.18s ease;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
+<body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-slate-900 dark:text-slate-100">
 
-  <header id="app-header" class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800"></header>
+  <header id="app-header" class="sticky top-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors duration-200"></header>
 
-  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16">
-    <div id="app-view" class="fade-in"></div>
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 pb-20">
+    <div id="app-view"></div>
   </main>
 
-  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-4 mt-auto">
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 py-5 mt-auto transition-colors duration-200">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500 dark:text-slate-400">
-      <div><strong id="footer-studio-name" class="text-slate-800 dark:text-slate-100">ZeroRev</strong> — Jasa Perapian &amp; Tata Letak Dokumen Akademik.</div>
-      <div>Sistem pembayaran aman: <b>DP 50%</b> di awal, <b>Pelunasan 50%</b> setelah preview PDF.</div>
+      <div><strong id="footer-studio-name" class="text-slate-900 dark:text-slate-100 font-bold">ZeroRev</strong> — Jasa Perapian &amp; Tata Letak Dokumen Akademik.</div>
+      <div>Sistem pembayaran aman: <b class="text-slate-700 dark:text-slate-200">DP 50%</b> di awal, <b class="text-slate-700 dark:text-slate-200">Pelunasan 50%</b> setelah preview PDF.</div>
     </div>
   </footer>
 
@@ -272,6 +328,19 @@
         if (b < 1024) return `${b} B`;
         if (b < 1024 * 1024) return `${(b / 1024).toFixed(0)} KB`;
         return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+      }
+
+      function safeDomKey(id) {
+        return String(id || '').replace(/[^a-zA-Z0-9_-]/g, '_');
+      }
+
+      function pulseDotHtml(sizeClass = 'h-2 w-2') {
+        return `
+          <span class="relative inline-flex ${sizeClass} shrink-0" aria-hidden="true">
+            <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span class="relative inline-flex rounded-full ${sizeClass} bg-emerald-500"></span>
+          </span>
+        `;
       }
 
       function getDefaultConfig() {
@@ -505,7 +574,7 @@
         const root = document.getElementById('toast-root');
         const el = document.createElement('div');
         const map = {
-          success: 'bg-slate-900 dark:bg-slate-800 text-white border-teal-500/40',
+          success: 'bg-slate-900 dark:bg-slate-800 text-white border-emerald-500/40',
           warning: 'bg-amber-600 text-white border-amber-400',
           error: 'bg-rose-600 text-white border-rose-400'
         };
@@ -540,14 +609,28 @@
           case 'Dikerjakan': return 'bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800';
           case 'Preview PDF (Watermark)': return 'bg-sky-50 dark:bg-sky-950/70 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800';
           case 'Revisi Minor / Menunggu Pelunasan': return 'bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800';
-          case 'Selesai & File Terkirim': return 'bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800';
+          case 'Selesai & File Terkirim': return 'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800';
           case 'Dibatalkan': return 'bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800';
           default: return 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
         }
       }
 
+      function stageNeedsPulse(stage) {
+        return stage === 'Dikerjakan' || stage === 'Preview PDF (Watermark)';
+      }
+
+      function renderStageBadge(stage) {
+        const showPulse = stageNeedsPulse(stage);
+        return `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(stage)}">
+            ${showPulse ? pulseDotHtml('h-2 w-2') : ''}
+            <span>${esc(stage)}</span>
+          </span>
+        `;
+      }
+
       function payBadge(status, label) {
-        if (status === 'verified') return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 border border-teal-200 dark:border-teal-800">${esc(label)}: Lunas</span>`;
+        if (status === 'verified') return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">${esc(label)}: Lunas</span>`;
         if (status === 'pending_verify') return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800">${esc(label)}: Cek Bukti</span>`;
         return `<span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-rose-50 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">${esc(label)}: Belum</span>`;
       }
@@ -618,6 +701,7 @@
       let ui = {
         theme: getTheme(),
         view: 'home',
+        headerMounted: false,
         trackingSearch: '',
         lastSearchedQuery: '',
         trackFilter: 'all',
@@ -749,9 +833,11 @@
           ui.trackResults = rows;
           rows.forEach(o => { state.ordersById[o.id] = o; });
 
-          // Simpan kode order yang berhasil dilacak ke localStorage (hanya untuk pencarian kode order)
+          // Simpan otomatis kode order yang berhasil dilacak ke localStorage
           if (rows.length > 0 && !isWaSearchQuery(q)) {
             rows.slice().reverse().forEach(o => rememberMyOrderId(o.id));
+          } else if (rows.length === 1) {
+            rememberMyOrderId(rows[0].id);
           }
         } catch (err) {
           console.error('Gagal melacak pesanan:', err);
@@ -929,6 +1015,7 @@
         return lines.filter(Boolean).join('\n');
       }
 
+      // HEADER (Persistent DOM update to prevent tab flicker)
       function renderHeader() {
         const name = state.settings.studioName || 'ZeroRev';
         const isDark = ui.theme === 'dark';
@@ -940,125 +1027,177 @@
           { key: 'tracking', label: 'Tracking Order' }
         ];
 
-        document.getElementById('app-header').innerHTML = `
-          <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div class="h-16 flex items-center justify-between gap-2.5">
-              <button onclick="app.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
-                <div class="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
-                  <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-                    <polyline points="14 2 14 8 20 8"/>
-                    <path d="m9 15 2 2 4-4"/>
-                  </svg>
-                </div>
-                <div class="leading-tight min-w-0">
-                  <div class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">${esc(name)}</div>
-                  <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block truncate">Perapian Dokumen Akademik</div>
-                </div>
-              </button>
-
-              <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                <button type="button" onclick="app.toggleTheme()" title="Ganti Tema Terang / Gelap" class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
-                  ${isDark
-                    ? `<svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span class="hidden sm:inline">Terang</span>`
-                    : `<svg class="w-4 h-4 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="hidden sm:inline">Gelap</span>`}
+        const headerEl = document.getElementById('app-header');
+        if (!ui.headerMounted) {
+          headerEl.innerHTML = `
+            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
+              <div class="h-16 flex items-center justify-between gap-2.5">
+                <button onclick="app.setTab('home')" class="flex items-center gap-2.5 text-left group focus:outline-none min-w-0">
+                  <div class="w-9 h-9 rounded-xl bg-indigo-600 dark:bg-indigo-500 text-white flex items-center justify-center shadow-sm shadow-indigo-600/20 group-hover:bg-indigo-700 transition shrink-0">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+                      <polyline points="14 2 14 8 20 8"/>
+                      <path d="m9 15 2 2 4-4"/>
+                    </svg>
+                  </div>
+                  <div class="leading-tight min-w-0">
+                    <div id="header-studio-name" class="font-extrabold text-sm sm:text-base tracking-tight text-slate-900 dark:text-white truncate">${esc(name)}</div>
+                    <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block truncate">Perapian Dokumen Akademik</div>
+                  </div>
                 </button>
-              </div>
-            </div>
 
-            <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
-              ${navItems.map(t => `
-                <button onclick="app.setTab('${t.key}')" class="whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition ${
-                  (ui.view === t.key || (t.key === 'tracking' && ui.view === 'payment'))
-                    ? 'bg-indigo-600 dark:bg-indigo-500 text-white shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                }">${t.label}</button>
-              `).join('')}
-            </nav>
-          </div>
-        `;
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/80 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                    ${pulseDotHtml('h-2 w-2')}
+                    <span class="hidden xs:inline sm:inline">Layanan Aktif</span>
+                    <span class="sm:hidden">Aktif</span>
+                  </span>
+                  <button id="header-theme-btn" type="button" onclick="app.toggleTheme()" title="Ganti Tema Terang / Gelap" class="chip-transition inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200"></button>
+                </div>
+              </div>
+
+              <nav class="flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
+                ${navItems.map(t => `
+                  <button type="button" data-nav-tab="${t.key}" onclick="app.setTab('${t.key}')" class="chip-transition whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold">${t.label}</button>
+                `).join('')}
+              </nav>
+            </div>
+          `;
+          ui.headerMounted = true;
+        }
+
+        const nameEl = document.getElementById('header-studio-name');
+        if (nameEl) nameEl.textContent = name;
+
+        const themeBtn = document.getElementById('header-theme-btn');
+        if (themeBtn) {
+          themeBtn.innerHTML = isDark
+            ? `<svg class="w-4 h-4 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg><span class="hidden sm:inline">Terang</span>`
+            : `<svg class="w-4 h-4 text-indigo-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg><span class="hidden sm:inline">Gelap</span>`;
+        }
+
+        headerEl.querySelectorAll('[data-nav-tab]').forEach(btn => {
+          const key = btn.getAttribute('data-nav-tab');
+          const active = (ui.view === key || (key === 'tracking' && ui.view === 'payment'));
+          btn.className = `chip-transition whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold ${
+            active
+              ? 'bg-indigo-600 dark:bg-indigo-500 text-white shadow-sm shadow-indigo-600/20'
+              : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
+          }`;
+        });
       }
 
-      // 1. BERANDA
+      // 1. BERANDA (Bento Grid + Minimalism)
       function renderHome(el) {
         const name = state.settings.studioName || 'ZeroRev';
         const waUrl = `https://wa.me/${getAdminWa()}?text=${encodeURIComponent(`Halo admin ${name}, saya mau tanya jasa perapian dokumen.`)}`;
         el.innerHTML = `
-          <div class="space-y-8 fade-in">
-            <section class="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-10 shadow-sm">
-              <div class="max-w-2xl space-y-4">
-                <span class="inline-flex items-center px-3 py-1 rounded-full bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-extrabold">
-                  Transparan • DP 50% • Preview PDF Dulu
-                </span>
-                <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-900 dark:text-white leading-tight">
-                  Rapikan Dokumen Kuliah &amp; Praktikum Tanpa Pusing Format
-                </h1>
-                <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed">
-                  Hitung estimasi biaya langsung dari jenis layanan, jumlah bab/modul, ukuran kertas, dan add-on yang dibutuhkan. Lanjut bayar QRIS dan pantau progresnya di satu tempat.
-                </p>
+          <div class="space-y-6 fade-in">
+            <!-- BENTO HERO ROW -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <section class="lg:col-span-8 bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-9 shadow-sm flex flex-col justify-between gap-6">
+                <div class="space-y-4">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-extrabold">
+                      ${pulseDotHtml('h-2 w-2')}
+                      <span>Layanan Aktif • Menerima Pesanan</span>
+                    </span>
+                    <span class="inline-flex items-center px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-bold">
+                      DP 50% • Preview PDF Dulu
+                    </span>
+                  </div>
+                  <h1 class="text-2xl sm:text-4xl font-extrabold tracking-tight text-slate-950 dark:text-white leading-[1.18]">
+                    Rapikan Dokumen Kuliah &amp; Praktikum Tanpa Pusing Format
+                  </h1>
+                  <p class="text-sm sm:text-base text-slate-600 dark:text-slate-400 leading-relaxed max-w-xl">
+                    Hitung estimasi biaya transparan sesuai jumlah bab/modul, ukuran kertas, dan add-on. Bayar DP 50% via QRIS dan pantau progres langsung di satu portal.
+                  </p>
+                </div>
                 <div class="flex flex-wrap items-center gap-3 pt-1">
-                  <button type="button" onclick="app.setTab('order')" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-sm font-extrabold shadow-sm transition">
+                  <button type="button" onclick="app.setTab('order')" class="chip-transition px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-sm font-extrabold shadow-sm shadow-indigo-600/20">
                     Mulai Pesan &amp; Hitung Harga →
                   </button>
-                  <button type="button" onclick="app.setTab('tracking')" class="px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-sm font-bold transition">
-                    Cek Tracking Order
+                  <button type="button" onclick="app.setTab('tracking')" class="chip-transition px-5 py-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-slate-100 text-sm font-bold">
+                    Lacak Pesanan
                   </button>
                 </div>
-              </div>
-            </section>
+              </section>
 
-            <section class="space-y-4">
-              <div class="flex items-end justify-between gap-2">
-                <div>
-                  <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-white">Pilih Layanan</h2>
-                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Klik layanan untuk langsung masuk ke kalkulator pesanan.</p>
+              <div class="lg:col-span-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-5">
+                <div class="bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm flex flex-col justify-between gap-4">
+                  <div class="space-y-2">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Alur Aman &amp; Transparan</div>
+                    <h2 class="text-base font-extrabold text-slate-950 dark:text-white">3 Langkah Ringkas</h2>
+                  </div>
+                  <ol class="space-y-2 text-xs text-slate-600 dark:text-slate-300">
+                    <li class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-extrabold flex items-center justify-center shrink-0">1</span><span>Pilih layanan &amp; hitung otomatis</span></li>
+                    <li class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 font-extrabold flex items-center justify-center shrink-0">2</span><span>Bayar <b>DP 50%</b> lewat QRIS</span></li>
+                    <li class="flex items-center gap-2.5"><span class="w-5 h-5 rounded-lg bg-emerald-50 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-extrabold flex items-center justify-center shrink-0">3</span><span>Cek Preview PDF, lunasi, terima file</span></li>
+                  </ol>
+                </div>
+
+                <div class="bento-card bg-slate-900 dark:bg-slate-900 border border-slate-800 p-5 sm:p-6 text-white shadow-sm flex flex-col justify-between gap-4">
+                  <div class="space-y-1.5">
+                    <div class="text-[11px] font-extrabold uppercase tracking-wider text-teal-400">Konsultasi Format</div>
+                    <h2 class="text-base font-extrabold leading-snug">Punya panduan kampus khusus?</h2>
+                    <p class="text-xs text-slate-300 leading-relaxed">Tanya estimasi pengerjaan atau kirim contoh panduan langsung ke admin.</p>
+                  </div>
+                  <a href="${waUrl}" target="_blank" rel="noopener" class="chip-transition inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs font-extrabold">
+                    Chat WhatsApp Admin →
+                  </a>
                 </div>
               </div>
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            </div>
+
+            <!-- KATALOG LAYANAN BENTO GRID -->
+            <section class="space-y-4">
+              <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-1.5">
+                <div>
+                  <h2 class="text-lg sm:text-xl font-extrabold text-slate-950 dark:text-white tracking-tight">Katalog Layanan</h2>
+                  <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Pilih jenis dokumen untuk langsung membuka kalkulator estimasi biaya.</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                 ${Object.values(SERVICE_META).map(m => `
-                  <button type="button" onclick="app.startOrderWithService('${m.key}')" class="text-left p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 shadow-sm transition flex flex-col justify-between gap-4">
-                    <div class="space-y-1.5">
+                  <button type="button" onclick="app.startOrderWithService('${m.key}')" class="bento-card bento-interactive group text-left p-5 sm:p-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-indigo-400 dark:hover:border-indigo-500 hover:shadow-md shadow-sm flex flex-col justify-between gap-5">
+                    <div class="space-y-2">
                       <div class="flex items-start justify-between gap-2">
-                        <div class="font-extrabold text-base text-slate-900 dark:text-white">${esc(m.name)}</div>
-                        ${m.id ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold shrink-0">${esc(m.id)}</span>` : ''}
+                        <div class="font-extrabold text-base text-slate-950 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">${esc(m.name)}</div>
+                        ${m.id ? `<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold shrink-0">${esc(m.id)}</span>` : ''}
                       </div>
                       <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(m.shortDesc)}</p>
-                      ${m.sla ? `<div class="text-[11px] font-bold text-teal-700 dark:text-teal-400">Estimasi SLA: ${esc(m.sla)}</div>` : ''}
+                      ${m.sla ? `<div class="inline-flex items-center px-2 py-0.5 rounded-md bg-teal-50 dark:bg-teal-950/60 text-[11px] font-bold text-teal-700 dark:text-teal-300">SLA ${esc(m.sla)}</div>` : ''}
                     </div>
-                    <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <span class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(getServiceUnitHint(m.key))}</span>
-                      <span class="text-xs font-bold text-slate-400">Pilih →</span>
+                    <div class="flex items-center justify-between gap-2 pt-3.5 border-t border-slate-100 dark:border-slate-800">
+                      <span class="text-sm font-extrabold text-slate-950 dark:text-white tabular-nums">${esc(getServiceUnitHint(m.key))}</span>
+                      <span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 group-hover:translate-x-0.5 transition-transform shrink-0">Pilih →</span>
                     </div>
                   </button>
                 `).join('')}
               </div>
             </section>
-
-            <section class="bg-slate-900 dark:bg-slate-900 rounded-3xl border border-slate-800 p-6 sm:p-8 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div class="space-y-1">
-                <h2 class="text-base sm:text-lg font-extrabold">Butuh konsultasi format dulu?</h2>
-                <p class="text-xs sm:text-sm text-slate-300">Kirim contoh panduan kampus atau tanyakan estimasi pengerjaan langsung ke WhatsApp admin.</p>
-              </div>
-              <a href="${waUrl}" target="_blank" rel="noopener" class="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-teal-500 hover:bg-teal-400 text-slate-950 text-xs sm:text-sm font-extrabold shrink-0 transition">
-                Chat WhatsApp Admin
-              </a>
-            </section>
           </div>
         `;
       }
 
-      // 2. KALKULATOR & FORM ORDER
+      // 2. KALKULATOR & FORM ORDER (Bento Grid + Standout Summary Card)
       function renderOrderSidebar(pricing) {
         const meta = calc.serviceKey ? SERVICE_META[calc.serviceKey] : null;
+        const hasTotal = pricing.total > 0;
+        const hasDp = pricing.dpAmount > 0;
+
         return `
-          <aside class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 lg:sticky lg:top-28">
-            <div class="flex items-center justify-between">
-              <h2 class="text-sm font-extrabold text-slate-900 dark:text-white">Ringkasan Biaya</h2>
-              ${meta ? `<span class="px-2 py-0.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold">${esc(meta.unitLabel)}</span>` : ''}
+          <aside class="bento-card bg-white dark:bg-slate-900 border border-indigo-200/90 dark:border-indigo-800/70 ring-1 ring-indigo-500/10 p-5 sm:p-6 shadow-lg shadow-slate-200/80 dark:shadow-slate-950/70 space-y-5 lg:sticky lg:top-28">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Kalkulator &amp; QRIS</div>
+                <h2 class="text-base font-extrabold text-slate-950 dark:text-white">Ringkasan Estimasi Biaya</h2>
+              </div>
+              ${meta ? `<span class="px-2.5 py-1 rounded-xl bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-100 dark:border-indigo-800/70 text-indigo-700 dark:text-indigo-300 text-[11px] font-extrabold shrink-0">${esc(meta.unitLabel)}</span>` : ''}
             </div>
 
             ${pricing.lines.length ? `
-              <div class="space-y-2 text-xs">
+              <div class="space-y-2.5 text-xs">
                 ${pricing.lines.map(l => `
                   <div class="flex items-start justify-between gap-3">
                     <span class="text-slate-600 dark:text-slate-300 leading-snug">${esc(l.label)}</span>
@@ -1067,30 +1206,52 @@
                 `).join('')}
               </div>
             ` : `
-              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400">
-                Pilih layanan utama untuk mulai menghitung estimasi biaya.
+              <div class="p-4 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-200 dark:border-slate-700 text-center text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                Pilih layanan utama untuk melihat rincian estimasi biaya dan nominal DP 50%.
               </div>
             `}
 
-            <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-extrabold text-slate-900 dark:text-white">Total Estimasi</span>
-                <span class="text-xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(pricing.total)}</span>
+            <div class="pt-4 border-t border-slate-200/80 dark:border-slate-800 space-y-3">
+              <div class="flex items-baseline justify-between gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wide text-slate-600 dark:text-slate-300">Total Estimasi</span>
+                <span class="text-2xl sm:text-[26px] font-extrabold text-slate-950 dark:text-white tabular-nums tracking-tight">${formatRp(pricing.total)}</span>
               </div>
-              <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>DP 50%</span>
-                <span class="font-bold tabular-nums">${formatRp(pricing.dpAmount)}</span>
+
+              <!-- Highlight DP 50% + Tombol Salin Nominal 1-Klik -->
+              <div class="p-3.5 rounded-xl bg-indigo-50/80 dark:bg-indigo-950/45 border border-indigo-200/80 dark:border-indigo-800/70 space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[11px] font-bold text-indigo-700 dark:text-indigo-300">DP 50% (Bayar Awal via QRIS)</div>
+                    <div class="text-lg sm:text-xl font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">${formatRp(pricing.dpAmount)}</div>
+                  </div>
+                  <button
+                    type="button"
+                    ${hasDp ? '' : 'disabled'}
+                    onclick="app.copyAmount(${pricing.dpAmount})"
+                    title="Salin angka nominal DP tanpa titik/Rp"
+                    class="chip-transition inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500 border border-indigo-200 dark:border-indigo-700 text-[11px] font-extrabold text-indigo-700 dark:text-indigo-200 shadow-xs shrink-0 disabled:opacity-45 disabled:pointer-events-none"
+                  >
+                    <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Salin Nominal</span>
+                  </button>
+                </div>
+                <div class="flex items-center justify-between text-xs pt-2 border-t border-indigo-200/60 dark:border-indigo-800/60 text-slate-600 dark:text-slate-300">
+                  <span>Pelunasan 50% (Setelah Preview PDF)</span>
+                  <span class="font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(pricing.finalAmount)}</span>
+                </div>
               </div>
-              <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
-                <span>Pelunasan 50%</span>
-                <span class="font-bold tabular-nums">${formatRp(pricing.finalAmount)}</span>
-              </div>
-              ${calc.groupSplit > 1 && pricing.total > 0 ? `
-                <div class="p-2.5 mt-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
-                  <span class="text-teal-800 dark:text-teal-200 font-semibold">Patungan (${calc.groupSplit} org)</span>
-                  <span class="font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">≈ ${formatRp(Math.ceil(pricing.total / calc.groupSplit))}/org</span>
+
+              ${calc.groupSplit > 1 && hasTotal ? `
+                <div class="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/45 border border-emerald-200 dark:border-emerald-800/80 flex items-center justify-between text-xs">
+                  <span class="text-emerald-800 dark:text-emerald-200 font-semibold">Patungan (${calc.groupSplit} org)</span>
+                  <span class="font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">≈ ${formatRp(Math.ceil(pricing.total / calc.groupSplit))}/org</span>
                 </div>
               ` : ''}
+
+              <div class="flex items-center gap-2 pt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+                <span>Mendukung <b>QRIS DANA Bisnis &amp; BRI</b> (semua e-wallet &amp; m-banking).</span>
+              </div>
             </div>
           </aside>
         `;
@@ -1109,25 +1270,27 @@
           { key: 'details', label: '4. Data & Draf', unlocked: Boolean(calc.serviceKey && calc.paperSelected), done: false }
         ];
         return `
-          <div class="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            ${steps.map(st => {
-              const isActive = calc.step === st.key;
-              const isDone = st.done && !isActive;
-              return `
-                <button type="button" ${st.unlocked ? '' : 'disabled'} onclick="app.goToStep('${st.key}')" class="whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border transition ${
-                  isActive
-                    ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
-                    : isDone
-                      ? 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800 hover:bg-teal-100 dark:hover:bg-teal-900/60'
-                      : st.unlocked
-                        ? 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
-                        : 'bg-slate-100 dark:bg-slate-900/50 text-slate-400 dark:text-slate-600 border-slate-200 dark:border-slate-800 cursor-not-allowed'
-                }">
-                  ${isDone ? `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : `<span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-current opacity-50'}"></span>`}
-                  <span>${st.label}</span>
-                </button>
-              `;
-            }).join('')}
+          <div class="bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-2.5 shadow-sm">
+            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+              ${steps.map(st => {
+                const isActive = calc.step === st.key;
+                const isDone = st.done && !isActive;
+                return `
+                  <button type="button" ${st.unlocked ? '' : 'disabled'} onclick="app.goToStep('${st.key}')" class="chip-transition whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold border ${
+                    isActive
+                      ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
+                      : isDone
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-100 dark:hover:bg-emerald-900/60'
+                        : st.unlocked
+                          ? 'bg-slate-50 dark:bg-slate-800/60 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'
+                          : 'bg-slate-50/70 dark:bg-slate-900/50 text-slate-400 dark:text-slate-600 border-slate-200/70 dark:border-slate-800 cursor-not-allowed'
+                  }">
+                    ${isDone ? `<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>` : `<span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-white' : 'bg-current opacity-50'}"></span>`}
+                    <span>${st.label}</span>
+                  </button>
+                `;
+              }).join('')}
+            </div>
           </div>
         `;
       }
@@ -1143,36 +1306,38 @@
 
         if (calc.step === 'service') {
           stepBody = `
-            <div class="space-y-5 fade-in">
+            <div class="space-y-6 fade-in">
               <div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Pilih Layanan Utama</h1>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Pilih Layanan Utama</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Pilih jenis dokumen yang ingin dirapikan untuk membuka pengaturan jumlah &amp; langkah berikutnya.</p>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 ${Object.values(SERVICE_META).map(m => {
                   const selected = calc.serviceKey === m.key;
                   const hasFormatBadge = m.key === 'laprak' || m.key === 'tb' || m.key === 'formulir_lp';
                   return `
-                    <button type="button" onclick="app.selectService('${m.key}')" class="text-left p-4 rounded-2xl border-2 transition ${
+                    <button type="button" onclick="app.selectService('${m.key}')" class="bento-card bento-interactive text-left p-4 sm:p-5 border-2 flex flex-col justify-between gap-4 ${
                       selected
-                        ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
+                        ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-sm ring-2 ring-indigo-600/10'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-sm'
                     }">
-                      <div class="flex items-start justify-between gap-2">
-                        <div class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(m.name)}</div>
-                        <div class="flex items-center gap-1 shrink-0">
-                          ${m.id ? `<span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(m.id)}</span>` : ''}
-                          ${selected
-                            ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Dipilih</span>`
-                            : (hasFormatBadge ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold">+ Format</span>` : '')
-                          }
+                      <div class="space-y-1.5">
+                        <div class="flex items-start justify-between gap-2">
+                          <div class="font-extrabold text-sm sm:text-[15px] text-slate-950 dark:text-white">${esc(m.name)}</div>
+                          <div class="flex items-center gap-1 shrink-0">
+                            ${m.id ? `<span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(m.id)}</span>` : ''}
+                            ${selected
+                              ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-bold">Dipilih</span>`
+                              : (hasFormatBadge ? `<span class="px-2 py-0.5 rounded-full bg-teal-50 dark:bg-teal-950/70 text-teal-700 dark:text-teal-300 text-[10px] font-bold">+ Format</span>` : '')
+                            }
+                          </div>
                         </div>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">${esc(m.shortDesc)}</p>
                       </div>
-                      <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">${esc(m.shortDesc)}</p>
-                      <div class="flex items-center justify-between gap-2 mt-3">
-                        <div class="text-xs font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(getServiceUnitHint(m.key))}</div>
-                        ${m.sla ? `<span class="text-[11px] font-bold text-teal-700 dark:text-teal-400">SLA ${esc(m.sla)}</span>` : ''}
+                      <div class="flex items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800/80">
+                        <div class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums">${esc(getServiceUnitHint(m.key))}</div>
+                        ${m.sla ? `<span class="text-[11px] font-bold text-teal-700 dark:text-teal-400 shrink-0">SLA ${esc(m.sla)}</span>` : ''}
                       </div>
                     </button>
                   `;
@@ -1180,25 +1345,25 @@
               </div>
 
               ${meta ? `
-                <div id="qty-reveal-box" class="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4 fade-in">
+                <div id="qty-reveal-box" class="bento-card p-5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-4 fade-in">
                   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
-                      <label for="calc-qty" class="block text-sm font-extrabold text-slate-900 dark:text-white">Jumlah ${esc(meta.unitLabel)}</label>
+                      <label for="calc-qty" class="block text-sm font-extrabold text-slate-950 dark:text-white">Jumlah ${esc(meta.unitLabel)}</label>
                       <p class="text-xs text-slate-500 dark:text-slate-400">Sesuaikan jumlah ${esc(meta.unitLabel.toLowerCase())} dokumenmu.</p>
                     </div>
                     <div class="flex items-center gap-2">
-                      <button type="button" onclick="app.stepQty(-1)" class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">−</button>
-                      <input id="calc-qty" type="number" min="1" value="${calc.qty}" oninput="app.setQty(this.value, false)" class="w-20 text-center px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-base font-extrabold text-slate-900 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                      <button type="button" onclick="app.stepQty(1)" class="w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">+</button>
+                      <button type="button" onclick="app.stepQty(-1)" class="chip-transition w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">−</button>
+                      <input id="calc-qty" type="number" min="1" value="${calc.qty}" oninput="app.setQty(this.value, false)" class="w-20 text-center px-2 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-950 text-base font-extrabold text-slate-950 dark:text-white tabular-nums focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <button type="button" onclick="app.stepQty(1)" class="chip-transition w-10 h-10 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-lg font-extrabold text-slate-800 dark:text-white">+</button>
                     </div>
                   </div>
                   <div class="flex flex-wrap items-center gap-1.5">
                     ${meta.quickQty.map(q => `
-                      <button type="button" onclick="app.setQty(${q}, true)" class="px-3 py-1 rounded-lg text-xs font-bold border transition ${Number(calc.qty) === q ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">${q} ${esc(meta.unitLabel.split(' ')[0])}</button>
+                      <button type="button" onclick="app.setQty(${q}, true)" class="chip-transition px-3 py-1.5 rounded-xl text-xs font-bold border ${Number(calc.qty) === q ? 'bg-indigo-600 text-white border-indigo-600 shadow-xs' : 'bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">${q} ${esc(meta.unitLabel.split(' ')[0])}</button>
                     `).join('')}
                   </div>
                   <div class="flex justify-end pt-1">
-                    <button type="button" onclick="app.goToStep('paper')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                    <button type="button" onclick="app.goToStep('paper')" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm">
                       Lanjut ke ${isPpt ? 'Rasio Slide' : 'Ukuran Kertas'} →
                     </button>
                   </div>
@@ -1210,33 +1375,33 @@
 
         if (calc.step === 'paper') {
           stepBody = `
-            <div class="space-y-5 fade-in">
+            <div class="space-y-6 fade-in">
               <div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">${isPpt ? 'Rasio Slide Presentasi' : 'Ukuran Kertas'}</h1>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">${isPpt ? 'Rasio Slide Presentasi' : 'Ukuran Kertas'}</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">
                   ${isPpt ? 'Pilih rasio layar slide PPT agar tata letak proporsional saat ditampilkan.' : 'Pilih ukuran kertas dokumen sesuai panduan kampus atau format cetak.'}
                 </p>
               </div>
 
               ${isPpt ? `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   ${PPT_RATIOS.map(rt => {
                     const selected = calc.paperSelected && calc.pptRatio === rt.key;
                     return `
-                      <button type="button" onclick="app.selectPptRatio('${rt.key}')" class="text-left p-5 rounded-2xl border-2 transition ${
+                      <button type="button" onclick="app.selectPptRatio('${rt.key}')" class="bento-card bento-interactive text-left p-5 border-2 ${
                         selected
-                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-sm ring-2 ring-indigo-600/10'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
                       }">
-                        <div class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(rt.key)}</div>
+                        <div class="font-extrabold text-sm sm:text-base text-slate-950 dark:text-white">${esc(rt.key)}</div>
                         <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${esc(rt.desc)}</p>
-                        <div class="text-xs font-bold text-teal-700 dark:text-teal-400 mt-3">Termasuk dalam tarif slide</div>
+                        <div class="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-3">Termasuk dalam tarif slide</div>
                       </button>
                     `;
                   }).join('')}
                 </div>
               ` : `
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   ${PAPER_KEYS.map(p => {
                     const fee = getPaperFee(p);
                     const selected = calc.paperSelected && calc.paperSize === p;
@@ -1245,16 +1410,16 @@
                       : p === 'Folio / F4' ? 'Ukuran kertas panjang (215 × 330 mm)'
                       : 'Hanya file digital (Word / PDF tanpa margin cetak khusus)';
                     return `
-                      <button type="button" onclick="app.selectPaper('${p}')" class="text-left p-4 rounded-2xl border-2 transition ${
+                      <button type="button" onclick="app.selectPaper('${p}')" class="bento-card bento-interactive text-left p-5 border-2 ${
                         selected
-                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/70 dark:bg-indigo-950/40 shadow-sm'
+                          ? 'border-indigo-600 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-sm ring-2 ring-indigo-600/10'
                           : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-indigo-300 dark:hover:border-indigo-600'
                       }">
                         <div class="flex items-center justify-between gap-2">
-                          <span class="font-extrabold text-sm text-slate-900 dark:text-white">${esc(p)}</span>
-                          <span class="text-xs font-extrabold ${fee > 0 ? 'text-indigo-600 dark:text-indigo-400' : 'text-teal-700 dark:text-teal-400'} tabular-nums">${fee > 0 ? `+${formatRp(fee)}` : 'Gratis'}</span>
+                          <span class="font-extrabold text-sm sm:text-base text-slate-950 dark:text-white">${esc(p)}</span>
+                          <span class="text-xs sm:text-sm font-extrabold ${fee > 0 ? 'text-indigo-700 dark:text-indigo-300' : 'text-emerald-700 dark:text-emerald-400'} tabular-nums">${fee > 0 ? `+${formatRp(fee)}` : 'Gratis'}</span>
                         </div>
-                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1">${note}</p>
+                        <p class="text-xs text-slate-500 dark:text-slate-400 mt-1.5 leading-relaxed">${note}</p>
                       </button>
                     `;
                   }).join('')}
@@ -1262,11 +1427,11 @@
               `}
 
               <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button type="button" onclick="app.goToStep('service')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
+                <button type="button" onclick="app.goToStep('service')" class="chip-transition px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
                   ← Kembali
                 </button>
                 ${calc.paperSelected ? `
-                  <button id="paper-next-btn" type="button" onclick="app.goToStep('addons')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition fade-in">
+                  <button id="paper-next-btn" type="button" onclick="app.goToStep('addons')" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm fade-in">
                     Lanjut ke Add-on →
                   </button>
                 ` : `
@@ -1280,34 +1445,34 @@
         if (calc.step === 'addons') {
           const a = calc.addons;
           const cardCls = (on) => on
-            ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40'
+            ? 'border-indigo-500 dark:border-indigo-400 bg-indigo-50/60 dark:bg-indigo-950/40 shadow-xs'
             : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700';
 
           stepBody = `
-            <div class="space-y-5 fade-in">
+            <div class="space-y-6 fade-in">
               <div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Add-on &amp; Kebutuhan Khusus</h1>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Add-on &amp; Kebutuhan Khusus</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Opsional — aktifkan fitur tambahan yang diperlukan atau langsung lanjut jika tidak perlu.</p>
               </div>
 
               <div class="space-y-3">
                 ${!isPpt ? `
-                  <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.pageNumber)} space-y-3">
+                  <div class="bento-card p-4 border-2 ${cardCls(a.pageNumber)} space-y-3">
                     <label class="flex items-start justify-between gap-3 cursor-pointer">
                       <div class="flex items-start gap-3">
                         <input type="checkbox" ${a.pageNumber ? 'checked' : ''} onchange="app.toggleAddon('pageNumber')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                         <div>
-                          <div class="text-sm font-extrabold text-slate-900 dark:text-white">Page Number</div>
+                          <div class="text-sm font-extrabold text-slate-950 dark:text-white">Page Number</div>
                           <p class="text-xs text-slate-500 dark:text-slate-400">Penomoran halaman terpisah (Romawi i, ii &amp; Angka 1, 2, 3 tanpa nomor di cover) — dihitung per halaman.</p>
                         </div>
                       </div>
-                      <span class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums shrink-0">${formatRp(pnRate)}/hal</span>
+                      <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(pnRate)}/hal</span>
                     </label>
                     ${a.pageNumber ? `
-                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
                         <div class="flex items-center gap-2 text-xs">
                           <label for="addon-pn-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah halaman:</label>
-                          <input id="addon-pn-qty" type="number" min="1" value="${a.pageNumberQty}" oninput="app.setAddonNumber('pageNumberQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                          <input id="addon-pn-qty" type="number" min="1" value="${a.pageNumberQty}" oninput="app.setAddonNumber('pageNumberQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
                           <span class="text-slate-500 dark:text-slate-400">hal</span>
                         </div>
                         <span id="subtotal-pageNumberQty" class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.pageNumberQty, 10) || 1) * pnRate)}</span>
@@ -1315,143 +1480,143 @@
                     ` : ''}
                   </div>
 
-                  <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.mendeley)} space-y-3">
+                  <div class="bento-card p-4 border-2 ${cardCls(a.mendeley)} space-y-3">
                     <label class="flex items-start justify-between gap-3 cursor-pointer">
                       <div class="flex items-start gap-3">
                         <input type="checkbox" ${a.mendeley ? 'checked' : ''} onchange="app.toggleAddon('mendeley')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                         <div>
-                          <div class="text-sm font-extrabold text-slate-900 dark:text-white">Mendeley / Sitasi &amp; Daftar Pustaka</div>
+                          <div class="text-sm font-extrabold text-slate-950 dark:text-white">Mendeley / Sitasi &amp; Daftar Pustaka</div>
                           <p class="text-xs text-slate-500 dark:text-slate-400">Dihitung per kelipatan 10 referensi.</p>
                         </div>
                       </div>
-                      <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonMendeleyPer10)}/10 ref</span>
+                      <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonMendeleyPer10)}/10 ref</span>
                     </label>
                     ${a.mendeley ? `
-                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                      <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
                         <div class="flex items-center gap-2 text-xs">
                           <label for="addon-ref-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah referensi:</label>
-                          <input id="addon-ref-qty" type="number" min="1" value="${a.mendeleyRefs}" oninput="app.setAddonNumber('mendeleyRefs', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                          <input id="addon-ref-qty" type="number" min="1" value="${a.mendeleyRefs}" oninput="app.setAddonNumber('mendeleyRefs', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
                         </div>
-                        <span id="subtotal-mendeleyRefs" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp(Math.ceil((parseInt(a.mendeleyRefs, 10) || 1) / 10) * (Number(r.addonMendeleyPer10) || 0))}</span>
+                        <span id="subtotal-mendeleyRefs" class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">Subtotal: ${formatRp(Math.ceil((parseInt(a.mendeleyRefs, 10) || 1) / 10) * (Number(r.addonMendeleyPer10) || 0))}</span>
                       </div>
                     ` : ''}
                   </div>
                 ` : ''}
 
-                <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.excel)} flex items-start justify-between gap-3 cursor-pointer">
+                <label class="bento-card p-4 border-2 ${cardCls(a.excel)} flex items-start justify-between gap-3 cursor-pointer">
                   <div class="flex items-start gap-3">
                     <input type="checkbox" ${a.excel ? 'checked' : ''} onchange="app.toggleAddon('excel')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                     <div>
-                      <div class="text-sm font-extrabold text-slate-900 dark:text-white">Tabel &amp; Grafik Excel</div>
+                      <div class="text-sm font-extrabold text-slate-950 dark:text-white">Tabel &amp; Grafik Excel</div>
                       <p class="text-xs text-slate-500 dark:text-slate-400">Olah tampilan tabel rapi dan chart siap tempel ke dokumen/slide.</p>
                     </div>
                   </div>
-                  <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonExcelFlat)}</span>
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonExcelFlat)}</span>
                 </label>
 
-                <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.bagan)} space-y-3">
+                <div class="bento-card p-4 border-2 ${cardCls(a.bagan)} space-y-3">
                   <label class="flex items-start justify-between gap-3 cursor-pointer">
                     <div class="flex items-start gap-3">
                       <input type="checkbox" ${a.bagan ? 'checked' : ''} onchange="app.toggleAddon('bagan')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                       <div>
-                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Bagan / Flowchart</div>
+                        <div class="text-sm font-extrabold text-slate-950 dark:text-white">Bagan / Flowchart</div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Pembuatan diagram alur, struktur organisasi, atau kerangka pikir.</p>
                       </div>
                     </div>
-                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonBaganPerItem)}/item</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonBaganPerItem)}/item</span>
                   </label>
                   ${a.bagan ? `
-                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
                       <div class="flex items-center gap-2 text-xs">
                         <label for="addon-bg-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah bagan:</label>
-                        <input id="addon-bg-qty" type="number" min="1" value="${a.baganQty}" oninput="app.setAddonNumber('baganQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                        <input id="addon-bg-qty" type="number" min="1" value="${a.baganQty}" oninput="app.setAddonNumber('baganQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
                       </div>
-                      <span id="subtotal-baganQty" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.baganQty, 10) || 1) * (Number(r.addonBaganPerItem) || 0))}</span>
+                      <span id="subtotal-baganQty" class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.baganQty, 10) || 1) * (Number(r.addonBaganPerItem) || 0))}</span>
                     </div>
                   ` : ''}
                 </div>
 
                 ${!isPpt ? `
-                  <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.equation)} flex items-start justify-between gap-3 cursor-pointer">
+                  <label class="bento-card p-4 border-2 ${cardCls(a.equation)} flex items-start justify-between gap-3 cursor-pointer">
                     <div class="flex items-start gap-3">
                       <input type="checkbox" ${a.equation ? 'checked' : ''} onchange="app.toggleAddon('equation')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                       <div>
-                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Equation / Rumus Matematika</div>
+                        <div class="text-sm font-extrabold text-slate-950 dark:text-white">Equation / Rumus Matematika</div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Penulisan rumus memakai Word Equation rapi &amp; sejajar.</p>
                       </div>
                     </div>
-                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonEquationFlat)}</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonEquationFlat)}</span>
                   </label>
                 ` : ''}
 
-                <div class="p-4 rounded-2xl border-2 transition ${cardCls(a.olahData)} space-y-3">
+                <div class="bento-card p-4 border-2 ${cardCls(a.olahData)} space-y-3">
                   <label class="flex items-start justify-between gap-3 cursor-pointer">
                     <div class="flex items-start gap-3">
                       <input type="checkbox" ${a.olahData ? 'checked' : ''} onchange="app.toggleAddon('olahData')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                       <div>
                         <div class="flex flex-wrap items-center gap-1.5">
-                          <span class="text-sm font-extrabold text-slate-900 dark:text-white">${esc(ADDON_META.olahData.name)}</span>
-                          <span class="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(ADDON_META.olahData.id)}</span>
+                          <span class="text-sm font-extrabold text-slate-950 dark:text-white">${esc(ADDON_META.olahData.name)}</span>
+                          <span class="px-2 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold">${esc(ADDON_META.olahData.id)}</span>
                         </div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">${esc(ADDON_META.olahData.desc)}</p>
                       </div>
                     </div>
-                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonOlahDataPerModul)}/${esc(ADDON_META.olahData.unitLabel)}</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonOlahDataPerModul)}/${esc(ADDON_META.olahData.unitLabel)}</span>
                   </label>
                   ${a.olahData ? `
-                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
+                    <div class="pl-7 flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-indigo-200/70 dark:border-indigo-800/70 fade-in">
                       <div class="flex items-center gap-2 text-xs">
                         <label for="addon-od-qty" class="font-bold text-slate-700 dark:text-slate-200">Jumlah modul:</label>
-                        <input id="addon-od-qty" type="number" min="1" value="${a.olahDataQty}" oninput="app.setAddonNumber('olahDataQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-900 dark:text-white tabular-nums" />
+                        <input id="addon-od-qty" type="number" min="1" value="${a.olahDataQty}" oninput="app.setAddonNumber('olahDataQty', this.value)" class="w-20 px-2.5 py-1.5 rounded-lg border border-indigo-300 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs font-extrabold text-slate-950 dark:text-white tabular-nums" />
                         <span class="text-slate-500 dark:text-slate-400">modul</span>
                       </div>
-                      <span id="subtotal-olahDataQty" class="text-xs font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.olahDataQty, 10) || 1) * (Number(r.addonOlahDataPerModul) || 0))}</span>
+                      <span id="subtotal-olahDataQty" class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">Subtotal: ${formatRp((parseInt(a.olahDataQty, 10) || 1) * (Number(r.addonOlahDataPerModul) || 0))}</span>
                     </div>
                   ` : ''}
                 </div>
 
                 ${calc.serviceKey === 'tb' ? `
-                  <label class="p-4 rounded-2xl border-2 transition ${cardCls(a.bundelLogbook)} flex items-start justify-between gap-3 cursor-pointer">
+                  <label class="bento-card p-4 border-2 ${cardCls(a.bundelLogbook)} flex items-start justify-between gap-3 cursor-pointer">
                     <div class="flex items-start gap-3">
                       <input type="checkbox" ${a.bundelLogbook ? 'checked' : ''} onchange="app.toggleAddon('bundelLogbook')" class="w-4 h-4 mt-0.5 accent-indigo-600 shrink-0" />
                       <div>
-                        <div class="text-sm font-extrabold text-slate-900 dark:text-white">Bundel Logbook TB</div>
+                        <div class="text-sm font-extrabold text-slate-950 dark:text-white">Bundel Logbook TB</div>
                         <p class="text-xs text-slate-500 dark:text-slate-400">Penggabungan &amp; perapian lampiran logbook satu paket dengan laporan TB.</p>
                       </div>
                     </div>
-                    <span class="text-xs font-extrabold text-teal-700 dark:text-teal-400 tabular-nums shrink-0">${formatRp(r.addonBundelLogbook)}</span>
+                    <span class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white tabular-nums shrink-0">${formatRp(r.addonBundelLogbook)}</span>
                   </label>
                 ` : ''}
 
-                <label class="p-4 rounded-2xl border-2 transition ${a.express ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-300 dark:hover:border-amber-700'} flex items-start justify-between gap-3 cursor-pointer">
+                <label class="bento-card p-4 border-2 ${a.express ? 'border-amber-500 bg-amber-50/70 dark:bg-amber-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-amber-300 dark:hover:border-amber-700'} flex items-start justify-between gap-3 cursor-pointer">
                   <div class="flex items-start gap-3">
                     <input type="checkbox" ${a.express ? 'checked' : ''} onchange="app.toggleAddon('express')" class="w-4 h-4 mt-0.5 accent-amber-600 shrink-0" />
                     <div>
-                      <div class="text-sm font-extrabold text-slate-900 dark:text-white">Prioritas Express &lt; 24 Jam</div>
+                      <div class="text-sm font-extrabold text-slate-950 dark:text-white">Prioritas Express &lt; 24 Jam</div>
                       <p class="text-xs text-slate-500 dark:text-slate-400">Masuk antrean prioritas paling depan (tambahan dari subtotal).</p>
                     </div>
                   </div>
-                  <span class="text-xs font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">+${r.expressPercent || 50}%</span>
+                  <span class="text-xs sm:text-sm font-extrabold text-amber-600 dark:text-amber-400 tabular-nums shrink-0">+${r.expressPercent || 50}%</span>
                 </label>
 
-                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="bento-card p-4 bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div>
-                    <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white">Hitung Patungan Kelompok (Opsional)</div>
+                    <div class="text-xs sm:text-sm font-extrabold text-slate-950 dark:text-white">Hitung Patungan Kelompok (Opsional)</div>
                     <p class="text-[11px] text-slate-500 dark:text-slate-400">Tampilkan perkiraan biaya per anggota kelompok di ringkasan.</p>
                   </div>
                   <div class="flex items-center gap-2">
-                    <button type="button" onclick="app.setGroupSplit(-1)" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">−</button>
+                    <button type="button" onclick="app.setGroupSplit(-1)" class="chip-transition w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">−</button>
                     <span class="text-xs font-extrabold w-16 text-center tabular-nums">${calc.groupSplit} orang</span>
-                    <button type="button" onclick="app.setGroupSplit(1)" class="w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">+</button>
+                    <button type="button" onclick="app.setGroupSplit(1)" class="chip-transition w-8 h-8 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-sm font-extrabold">+</button>
                   </div>
                 </div>
               </div>
 
               <div class="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <button type="button" onclick="app.goToStep('paper')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition">
+                <button type="button" onclick="app.goToStep('paper')" class="chip-transition px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
                   ← Kembali
                 </button>
-                <button type="button" onclick="app.goToStep('details')" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+                <button type="button" onclick="app.goToStep('details')" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-bold shadow-sm">
                   Lanjut ke Data Pemesanan &amp; Dokumen →
                 </button>
               </div>
@@ -1465,34 +1630,34 @@
             ? 'Laporan Praktikum'
             : (calc.serviceKey === 'tb' ? 'Laporan Tugas Besar' : 'Formulir LP Tulis');
           stepBody = `
-            <form onsubmit="app.submitOrder(event)" class="space-y-5 fade-in">
+            <form onsubmit="app.submitOrder(event)" class="space-y-6 fade-in">
               <div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Data Pemesanan &amp; Dokumen</h1>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Data Pemesanan &amp; Dokumen</h1>
                 <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-1">Lengkapi data pesanan di bawah. Setelah selesai, halaman <b>Pembayaran QRIS</b> dan tombol kirim detail ke WhatsApp akan langsung terbuka.</p>
               </div>
 
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label for="f-name" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Nama Pemesan / Kelompok *</label>
-                  <input id="f-name" type="text" required value="${esc(calc.clientName)}" oninput="app.updateDetailField('clientName', this.value)" placeholder="contoh: Budi / Kelompok 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-name" type="text" required value="${esc(calc.clientName)}" oninput="app.updateDetailField('clientName', this.value)" placeholder="contoh: Budi / Kelompok 5" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
                 <div>
                   <label for="f-wa" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">No. WhatsApp Aktif *</label>
-                  <input id="f-wa" type="tel" required value="${esc(calc.clientWa)}" oninput="app.updateDetailField('clientWa', this.value)" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-wa" type="tel" required value="${esc(calc.clientWa)}" oninput="app.updateDetailField('clientWa', this.value)" placeholder="08xxxxxxxxxx" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
                 <div class="sm:col-span-2">
                   <label for="f-title" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Judul Dokumen / Mata Kuliah *</label>
-                  <input id="f-title" type="text" required value="${esc(calc.title)}" oninput="app.updateDetailField('title', this.value)" placeholder="contoh: Laporan Praktikum / Tugas Besar..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-title" type="text" required value="${esc(calc.title)}" oninput="app.updateDetailField('title', this.value)" placeholder="contoh: Laporan Praktikum / Tugas Besar..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
                 <div class="sm:col-span-2">
                   <label for="f-deadline" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Target Deadline *</label>
-                  <input id="f-deadline" type="datetime-local" min="${getMinDeadlineInput()}" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                  <input id="f-deadline" type="datetime-local" min="${getMinDeadlineInput()}" required value="${esc(calc.deadline)}" oninput="app.updateDetailField('deadline', this.value)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-semibold text-slate-950 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                 </div>
 
                 ${needsFormatUpload ? `
-                  <div class="sm:col-span-2 p-4 sm:p-5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5 fade-in">
+                  <div class="sm:col-span-2 bento-card p-4 sm:p-5 bg-indigo-50/55 dark:bg-indigo-950/35 border border-indigo-200 dark:border-indigo-800 space-y-3.5 fade-in">
                     <div>
-                      <div class="text-sm font-extrabold text-indigo-900 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
+                      <div class="text-sm font-extrabold text-indigo-950 dark:text-indigo-200">File Format / Panduan Kampus atau Jurusan</div>
                       <p class="text-xs text-indigo-800/80 dark:text-indigo-300/80 mt-0.5 leading-relaxed">
                         Karena aturan format ${esc(formatServiceLabel)} berbeda di tiap kampus/jurusan, unggah file panduan atau template resminya di sini (PDF, DOC/DOCX, atau gambar JPG/PNG/WebP — maks. 3 file, masing-masing 5 MB).
                       </p>
@@ -1500,7 +1665,7 @@
 
                     <div>
                       <label for="f-campus" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Asal Kampus / Jurusan (Opsional)</label>
-                      <input id="f-campus" type="text" value="${esc(calc.campusInfo)}" oninput="app.updateDetailField('campusInfo', this.value)" placeholder="contoh: Institut Teknologi Garut — Teknik Industri" class="w-full px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs sm:text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                      <input id="f-campus" type="text" value="${esc(calc.campusInfo)}" oninput="app.updateDetailField('campusInfo', this.value)" placeholder="contoh: Institut Teknologi Garut — Teknik Industri" class="w-full px-3.5 py-2 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-950 text-xs sm:text-sm font-semibold text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
                     </div>
 
                     ${ffList.length ? `
@@ -1510,10 +1675,10 @@
                           ${ffList.length >= MAX_FORMAT_FILES ? `<span class="text-slate-500 dark:text-slate-400 font-semibold">Maks. ${MAX_FORMAT_FILES} file tercapai — hapus salah satu untuk mengganti</span>` : ''}
                         </div>
                         ${ffList.map((ff, idx) => `
-                          <div class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border ${ff.tooLarge ? 'border-amber-400 dark:border-amber-600' : 'border-teal-300 dark:border-teal-700'} flex items-center justify-between gap-2.5">
+                          <div class="px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border ${ff.tooLarge ? 'border-amber-400 dark:border-amber-600' : 'border-emerald-300 dark:border-emerald-700'} flex items-center justify-between gap-2.5">
                             <div class="min-w-0 flex-1">
-                              <div class="text-xs font-extrabold text-slate-900 dark:text-white truncate">${esc(ff.name)}</div>
-                              <div class="text-[11px] ${ff.tooLarge ? 'text-amber-700 dark:text-amber-400' : 'text-teal-700 dark:text-teal-400'}">
+                              <div class="text-xs font-extrabold text-slate-950 dark:text-white truncate">${esc(ff.name)}</div>
+                              <div class="text-[11px] ${ff.tooLarge ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'}">
                                 ${formatBytes(ff.size)}${ff.tooLarge ? ' • File > 5 MB: sertakan juga lewat Link Google Drive di bawah atau chat WhatsApp agar file terkirim utuh.' : ' • Siap diunggah otomatis saat pesanan dibuat.'}
                               </div>
                             </div>
@@ -1540,16 +1705,16 @@
 
                 <div class="sm:col-span-2">
                   <label for="f-drive" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">Link Google Drive / Catatan Draf (Opsional)</label>
-                  <textarea id="f-drive" rows="3" oninput="app.updateDetailField('driveLink', this.value)" placeholder="Tempel link Google Drive berisi draf dokumen${needsFormatUpload ? ' / file format ukuran besar' : ''}, atau tulis catatan khusus format..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-medium text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">${esc(calc.driveLink)}</textarea>
+                  <textarea id="f-drive" rows="3" oninput="app.updateDetailField('driveLink', this.value)" placeholder="Tempel link Google Drive berisi draf dokumen${needsFormatUpload ? ' / file format ukuran besar' : ''}, atau tulis catatan khusus format..." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm font-medium text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500">${esc(calc.driveLink)}</textarea>
                   <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Pastikan akses link Google Drive diatur ke <b>Siapa saja yang memiliki link (Pelihat)</b>.</p>
                 </div>
               </div>
 
-              <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
-                <button type="button" ${ui.submitting ? 'disabled' : ''} onclick="app.goToStep('addons')" class="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 transition disabled:opacity-50">
+              <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <button type="button" ${ui.submitting ? 'disabled' : ''} onclick="app.goToStep('addons')" class="chip-transition px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200 disabled:opacity-50">
                   ← Kembali
                 </button>
-                <button type="submit" ${ui.submitting ? 'disabled' : ''} class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm transition disabled:opacity-60 disabled:cursor-wait">
+                <button type="submit" ${ui.submitting ? 'disabled' : ''} class="chip-transition px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm disabled:opacity-60 disabled:cursor-wait">
                   ${ui.submitting ? esc(ui.submitLabel || 'Memproses pesanan...') : 'Buat Pesanan &amp; Lanjut Bayar QRIS →'}
                 </button>
               </div>
@@ -1560,11 +1725,11 @@
         el.innerHTML = `
           <div class="space-y-5 fade-in">
             ${renderOrderStepTabs()}
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
-              <div class="lg:col-span-2 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <div class="lg:col-span-8 bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-7 shadow-sm">
                 ${stepBody}
               </div>
-              <div id="order-sidebar-wrap" class="lg:col-span-1">
+              <div id="order-sidebar-wrap" class="lg:col-span-4">
                 ${renderOrderSidebar(pricing)}
               </div>
             </div>
@@ -1572,7 +1737,7 @@
         `;
       }
 
-      // 3. TRACKING ORDER
+      // 3. TRACKING ORDER (Privat, Riwayat localStorage, Filter Smooth, Logs Expand/Collapse)
       function renderTrackingHistoryHtml() {
         const ids = loadMyOrderIds().slice(0, MAX_HISTORY_CHIPS);
         if (!ids.length) return '';
@@ -1580,8 +1745,8 @@
         const isShowingResults = Array.isArray(ui.trackResults);
 
         return `
-          <div class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
-            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-0.5">Riwayat di perangkat ini:</span>
+          <div class="mt-3.5 pt-3.5 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center gap-1.5">
+            <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 mr-1">Riwayat di perangkat ini:</span>
             ${ids.map(id => {
               const isActive = isShowingResults && activeQ === String(id).trim().toUpperCase();
               return `
@@ -1589,9 +1754,9 @@
                   type="button"
                   data-order-id="${esc(id)}"
                   onclick="app.quickTrackOrder(this.dataset.orderId)"
-                  class="px-2.5 py-1 rounded-lg text-[11px] font-extrabold tabular-nums border transition ${
+                  class="chip-transition px-2.5 py-1 rounded-lg text-[11px] font-extrabold tabular-nums border ${
                     isActive
-                      ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
+                      ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-xs'
                       : 'bg-slate-50 dark:bg-slate-800/70 text-indigo-700 dark:text-indigo-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500 hover:bg-indigo-50 dark:hover:bg-indigo-950/60'
                   }"
                 >${esc(id)}</button>
@@ -1601,18 +1766,172 @@
               type="button"
               onclick="app.clearLocalOrderHistory()"
               title="Hapus riwayat kode order di perangkat ini"
-              class="ml-auto text-[11px] font-semibold text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition"
+              class="ml-auto text-[11px] font-semibold text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400 transition-colors"
             >Hapus riwayat</button>
           </div>
         `;
       }
 
+      function filterTrackedOrders(allOrders, filterKey) {
+        const isDoneOrder = (o) => o.stage === 'Selesai & File Terkirim';
+        const isActiveOrder = (o) => o.stage !== 'Selesai & File Terkirim' && o.stage !== 'Dibatalkan';
+        if (filterKey === 'active') return allOrders.filter(isActiveOrder);
+        if (filterKey === 'done') return allOrders.filter(isDoneOrder);
+        return allOrders;
+      }
+
+      function renderTrackingCardsHtml(orders, activeFilter, isMulti) {
+        if (!orders.length) {
+          return `
+            <div class="bento-card bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-7 text-center space-y-3">
+              <div class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
+                Tidak ada pesanan pada filter "${activeFilter === 'active' ? 'Aktif / Diproses' : 'Selesai'}".
+              </div>
+              <button type="button" onclick="app.setTrackFilter('all')" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">
+                Tampilkan Semua
+              </button>
+            </div>
+          `;
+        }
+
+        const adminWa = getAdminWa();
+        return orders.map(o => {
+          const isCancelled = o.stage === 'Dibatalkan';
+          const stageIdx = Math.max(0, STAGES.findIndex(s => s.key === o.stage));
+          const waUrl = `https://wa.me/${adminWa}?text=${encodeURIComponent(buildOrderDetailText(o))}`;
+          const driveHref = safeHref(o.driveLink);
+          const formatFiles = normalizeFormatFiles(o.formatFile);
+          const nextPayStage = o.dpStatus !== 'verified' ? 'dp' : 'final';
+          const nextPayLabel = o.dpStatus !== 'verified' ? 'Bayar / Lihat QRIS DP 50%' : (o.finalStatus !== 'verified' ? 'Bayar Pelunasan 50%' : 'Lihat Detail Pembayaran');
+
+          const reversedLogs = Array.isArray(o.logs) ? o.logs.slice().reverse() : [];
+          const domKey = safeDomKey(o.id);
+          // Default terlipat (collapsed) agar layar ringkas; jika user sudah membuka, pertahankan statusnya
+          const isLogsExpanded = Boolean(ui.expandedLogs[o.id]);
+          const latestLog = reversedLogs[0] || null;
+
+          return `
+            <article class="bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="space-y-1.5 min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                    <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
+                    ${renderStageBadge(o.stage)}
+                    ${payBadge(o.dpStatus, 'DP 50%')}
+                    ${payBadge(o.finalStatus, 'Pelunasan 50%')}
+                  </div>
+                  <h3 class="text-base font-extrabold text-slate-950 dark:text-white leading-snug">${esc(o.title)}</h3>
+                  <div class="text-xs text-slate-500 dark:text-slate-400">
+                    ${esc(o.clientName)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''}
+                  </div>
+                </div>
+                <div class="text-left sm:text-right shrink-0">
+                  <div class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Total Biaya</div>
+                  <div class="text-lg sm:text-xl font-extrabold text-slate-950 dark:text-white tabular-nums">${formatRp(o.total)}</div>
+                  <div class="text-[11px] text-slate-500 dark:text-slate-400">Deadline: ${esc(formatDeadline(o.deadline))}</div>
+                </div>
+              </div>
+
+              ${isCancelled ? `
+                <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
+                  Pesanan ini telah dibatalkan. Hubungi admin via WhatsApp jika ada pertanyaan.
+                </div>
+              ` : `
+                <div class="grid grid-cols-5 gap-1.5 pt-1">
+                  ${STAGES.map((st, i) => `
+                    <div class="space-y-1">
+                      <div class="h-1.5 rounded-full transition-colors ${i <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-200 dark:bg-slate-800'}"></div>
+                      <div class="text-[10px] font-bold leading-tight ${i <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}">${esc(st.short)}</div>
+                    </div>
+                  `).join('')}
+                </div>
+              `}
+
+              ${reversedLogs.length ? `
+                <div class="rounded-xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/70 overflow-hidden">
+                  <button
+                    type="button"
+                    data-order-id="${esc(o.id)}"
+                    onclick="app.toggleLogs(this.dataset.orderId)"
+                    aria-expanded="${isLogsExpanded ? 'true' : 'false'}"
+                    class="w-full px-3.5 py-2.5 flex items-center justify-between gap-2 text-left hover:bg-slate-100/70 dark:hover:bg-slate-800/80 transition-colors"
+                  >
+                    <div class="min-w-0 flex-1 space-y-0.5">
+                      <div class="flex flex-wrap items-center gap-2 text-[11px] font-extrabold text-slate-700 dark:text-slate-200">
+                        <span>Catatan Aktivitas (${reversedLogs.length})</span>
+                        <span class="text-slate-400 dark:text-slate-500">•</span>
+                        <span class="font-bold text-slate-500 dark:text-slate-400">Revisi Minor: ${o.revisionsUsed || 0}/${o.maxRevisions || state.settings.maxRevisions || 4}</span>
+                      </div>
+                      ${latestLog ? `
+                        <div class="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                          <span class="font-bold text-slate-600 dark:text-slate-300">${esc(latestLog.time)}</span> — ${esc(latestLog.text)}
+                        </div>
+                      ` : ''}
+                    </div>
+                    <div class="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 shrink-0">
+                      <span id="logs-toggle-label-${domKey}">${isLogsExpanded ? 'Tutup' : 'Detail'}</span>
+                      <svg id="logs-chevron-${domKey}" class="w-4 h-4 chevron-rotate ${isLogsExpanded ? 'is-open' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                    </div>
+                  </button>
+
+                  <div id="logs-body-${domKey}" class="logs-accordion ${isLogsExpanded ? 'is-open' : ''}">
+                    <div class="logs-accordion-inner">
+                      <div class="px-3.5 pb-3 pt-2 border-t border-slate-200/70 dark:border-slate-700/70 space-y-1.5">
+                        ${reversedLogs.map(l => `
+                          <div class="flex items-start gap-2 text-xs">
+                            <span class="px-2 py-0.5 rounded-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold shrink-0 tabular-nums">${esc(l.time)}</span>
+                            <span class="text-slate-700 dark:text-slate-300 pt-0.5 leading-snug">${esc(l.text)}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ` : ''}
+
+              ${(formatFiles.length || o.driveLink) ? `
+                <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
+                  ${formatFiles.length ? `
+                    <div class="space-y-1">
+                      <div class="font-bold text-slate-700 dark:text-slate-300">File Format${formatFiles.length > 1 ? ` (${formatFiles.length} file)` : ''}:</div>
+                      ${formatFiles.map(f => {
+                        const fileHref = safeFormatFileUrl(f);
+                        const isExternalFile = fileHref.startsWith('http');
+                        return `
+                          <div class="flex flex-wrap items-center justify-between gap-2 pl-2">
+                            <span class="text-slate-600 dark:text-slate-300 break-all">${esc(f.name)} (${formatBytes(f.size)})${f.tooLarge ? ' — kirim juga via Drive/WA' : ''}</span>
+                            ${fileHref ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(f.name)}"`} class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">${isExternalFile ? 'Buka File' : 'Unduh'}</a>` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
+                  ` : ''}
+                  ${o.driveLink ? `
+                    <div class="break-all text-slate-600 dark:text-slate-300">
+                      <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
+                    </div>
+                  ` : ''}
+                </div>
+              ` : ''}
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${!isCancelled ? `<button type="button" onclick="app.openPayment('${esc(o.id)}', '${nextPayStage}')" class="chip-transition px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs font-bold">${nextPayLabel}</button>` : ''}
+                  <button type="button" onclick="app.copyOrderDetail('${esc(o.id)}')" class="chip-transition px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">Salin Detail</button>
+                </div>
+                <a href="${waUrl}" target="_blank" rel="noopener" class="chip-transition px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold">Chat WhatsApp Admin</a>
+              </div>
+            </article>
+          `;
+        }).join('');
+      }
+
       function renderTrackingListHtml() {
         if (ui.trackingLoading) {
           return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
+            <div class="bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-10 text-center space-y-2.5 shadow-sm">
               <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
-              <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Memuat status pesanan dari server...</div>
+              <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Mencari status pesanan di server...</div>
             </div>
           `;
         }
@@ -1620,26 +1939,26 @@
         const isSearchMode = Array.isArray(ui.trackResults);
         const q = String(ui.lastSearchedQuery || ui.trackingSearch || '').trim();
 
-        // Default: sembunyikan seluruh daftar pesanan hingga pelanggan menekan Lacak
+        // Default: Sembunyikan daftar pesanan umum demi privasi
         if (!isSearchMode) {
           const hasLocalHistory = loadMyOrderIds().length > 0;
           return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-10 text-center space-y-3">
+            <div class="bento-card bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 sm:p-12 text-center space-y-3.5 shadow-sm">
               <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200/80 dark:border-indigo-800/80 text-indigo-600 dark:text-indigo-400 flex items-center justify-center">
                 <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
               </div>
-              <div class="text-sm sm:text-base font-extrabold text-slate-800 dark:text-slate-100">
-                Lacak Status Pesanan Anda
+              <div class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">
+                Masukkan Kode Order lengkap atau Nomor WhatsApp Anda untuk melacak pesanan
               </div>
               <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                Masukkan Kode Order lengkap (misal <b class="text-slate-700 dark:text-slate-200">ZR-2601</b>) atau Nomor WhatsApp Anda untuk melihat status pesanan.${hasLocalHistory ? ' Anda juga bisa langsung mengklik kode pada riwayat di atas.' : ''}
+                Demi privasi pelanggan, daftar pesanan tidak ditampilkan secara publik.${hasLocalHistory ? ' Anda juga bisa langsung memilih kode order dari riwayat perangkat di atas.' : ' Contoh kode order: ZR-2608.'}
               </p>
               <div class="pt-1">
-                <button type="button" onclick="app.setTab('order')" class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
-                  Buat Pesanan Baru
+                <button type="button" onclick="app.setTab('order')" class="chip-transition inline-flex items-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs">
+                  + Buat Pesanan Baru
                 </button>
               </div>
             </div>
@@ -1650,16 +1969,16 @@
 
         if (!allOrders.length) {
           return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3">
-              <div class="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+            <div class="bento-card bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center space-y-3 shadow-sm">
+              <div class="text-sm font-extrabold text-slate-900 dark:text-white">
                 Tidak ditemukan pesanan untuk "${esc(q)}"
               </div>
               <p class="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                Untuk menjaga privasi, pastikan Kode Order lengkap (misal: ZR-2601) atau Nomor WhatsApp lengkap yang terdaftar sudah benar lalu tekan Lacak.
+                Pastikan Kode Order lengkap (misal: ZR-2608) atau Nomor WhatsApp lengkap yang terdaftar sudah sesuai lalu tekan Lacak.
               </p>
-              <div class="flex flex-wrap justify-center gap-2">
-                <button type="button" onclick="app.clearTrackSearch()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Hapus Pencarian</button>
-                <button type="button" onclick="app.setTab('order')" class="inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">
+              <div class="flex flex-wrap justify-center gap-2 pt-1">
+                <button type="button" onclick="app.clearTrackSearch()" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800">Hapus Pencarian</button>
+                <button type="button" onclick="app.setTab('order')" class="chip-transition inline-flex items-center px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold">
                   Buat Pesanan Baru
                 </button>
               </div>
@@ -1667,19 +1986,12 @@
           `;
         }
 
-        const isWaMulti = isWaSearchQuery(q) && allOrders.length > 1;
-        const isDoneOrder = (o) => o.stage === 'Selesai & File Terkirim';
-        const isActiveOrder = (o) => o.stage !== 'Selesai & File Terkirim' && o.stage !== 'Dibatalkan';
+        const isMulti = allOrders.length > 1;
         const countAll = allOrders.length;
-        const countActive = allOrders.filter(isActiveOrder).length;
-        const countDone = allOrders.filter(isDoneOrder).length;
-        const activeFilter = isWaMulti ? (ui.trackFilter || 'all') : 'all';
-
-        const orders = activeFilter === 'active'
-          ? allOrders.filter(isActiveOrder)
-          : activeFilter === 'done'
-            ? allOrders.filter(isDoneOrder)
-            : allOrders;
+        const countActive = filterTrackedOrders(allOrders, 'active').length;
+        const countDone = filterTrackedOrders(allOrders, 'done').length;
+        const activeFilter = isMulti ? (ui.trackFilter || 'all') : 'all';
+        const orders = filterTrackedOrders(allOrders, activeFilter);
 
         const filterButtons = [
           { key: 'all', label: `Semua (${countAll})` },
@@ -1687,25 +1999,25 @@
           { key: 'done', label: `Selesai (${countDone})` }
         ];
 
-        const adminWa = getAdminWa();
         const searchBanner = `
-          <div class="px-4 py-2.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/80 dark:border-indigo-800/80 space-y-2.5">
+          <div class="bento-card px-4 py-3.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
-              <span class="font-bold text-indigo-800 dark:text-indigo-200">
-                Menampilkan ${orders.length}${orders.length !== countAll ? ` dari ${countAll}` : ''} hasil pencarian untuk "${esc(q)}"${isWaMulti ? ' • Urut terbaru' : ''}
+              <span id="tracking-result-meta" class="font-bold text-slate-800 dark:text-slate-200">
+                Menampilkan ${orders.length}${orders.length !== countAll ? ` dari ${countAll}` : ''} pesanan untuk "${esc(q)}"${isMulti ? ' • Urut terbaru' : ''}
               </span>
               <button type="button" onclick="app.clearTrackSearch()" class="font-extrabold text-indigo-600 dark:text-indigo-400 hover:underline">Reset</button>
             </div>
-            ${isWaMulti ? `
-              <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-indigo-200/60 dark:border-indigo-800/60">
+            ${isMulti ? `
+              <div id="tracking-filter-bar" class="flex flex-wrap items-center gap-1.5 pt-2.5 border-t border-slate-100 dark:border-slate-800">
                 ${filterButtons.map(fb => `
                   <button
                     type="button"
+                    data-track-filter="${fb.key}"
                     onclick="app.setTrackFilter('${fb.key}')"
-                    class="px-3 py-1 rounded-lg text-[11px] font-bold border transition ${
+                    class="chip-transition px-3.5 py-1.5 rounded-xl text-xs font-bold border ${
                       activeFilter === fb.key
-                        ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-sm'
-                        : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500'
+                        ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-xs'
+                        : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500'
                     }"
                   >${fb.label}</button>
                 `).join('')}
@@ -1717,127 +2029,9 @@
         return `
           <div class="space-y-4">
             ${searchBanner}
-            ${!orders.length ? `
-              <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-6 text-center space-y-2.5">
-                <div class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">
-                  Tidak ada pesanan pada filter "${activeFilter === 'active' ? 'Aktif / Diproses' : 'Selesai'}".
-                </div>
-                <button type="button" onclick="app.setTrackFilter('all')" class="px-3.5 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">
-                  Tampilkan Semua
-                </button>
-              </div>
-            ` : orders.map(o => {
-              const isCancelled = o.stage === 'Dibatalkan';
-              const stageIdx = Math.max(0, STAGES.findIndex(s => s.key === o.stage));
-              const waUrl = `https://wa.me/${adminWa}?text=${encodeURIComponent(buildOrderDetailText(o))}`;
-              const driveHref = safeHref(o.driveLink);
-              const formatFiles = normalizeFormatFiles(o.formatFile);
-              const nextPayStage = o.dpStatus !== 'verified' ? 'dp' : 'final';
-              const nextPayLabel = o.dpStatus !== 'verified' ? 'Bayar / Lihat QRIS DP 50%' : (o.finalStatus !== 'verified' ? 'Bayar Pelunasan 50%' : 'Lihat Detail Pembayaran');
-              const reversedLogs = Array.isArray(o.logs) ? o.logs.slice().reverse() : [];
-              const isLogsExpanded = Boolean(ui.expandedLogs[o.id]);
-              const hasMoreLogs = reversedLogs.length > 2;
-              const visibleLogs = (isLogsExpanded || !hasMoreLogs) ? reversedLogs : reversedLogs.slice(0, 2);
-
-              return `
-                <article class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4">
-                  <div class="flex flex-wrap items-start justify-between gap-3">
-                    <div class="space-y-1 min-w-0">
-                      <div class="flex flex-wrap items-center gap-2">
-                        <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
-                        <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${stageBadgeClass(o.stage)}">${esc(o.stage)}</span>
-                        ${payBadge(o.dpStatus, 'DP 50%')}
-                        ${payBadge(o.finalStatus, 'Pelunasan 50%')}
-                      </div>
-                      <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h3>
-                      <div class="text-xs text-slate-500 dark:text-slate-400">
-                        ${esc(o.clientName)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''}
-                      </div>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <div class="text-xs text-slate-500 dark:text-slate-400">Total Biaya</div>
-                      <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
-                      <div class="text-[11px] text-slate-500 dark:text-slate-400">Deadline: ${esc(formatDeadline(o.deadline))}</div>
-                    </div>
-                  </div>
-
-                  ${isCancelled ? `
-                    <div class="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-xs font-bold text-rose-700 dark:text-rose-300">
-                      Pesanan ini telah dibatalkan. Hubungi admin via WhatsApp jika ada pertanyaan.
-                    </div>
-                  ` : `
-                    <div class="grid grid-cols-5 gap-1.5 pt-1">
-                      ${STAGES.map((st, i) => `
-                        <div class="space-y-1">
-                          <div class="h-1.5 rounded-full ${i <= stageIdx ? 'bg-indigo-600 dark:bg-indigo-500' : 'bg-slate-200 dark:bg-slate-800'}"></div>
-                          <div class="text-[10px] font-bold leading-tight ${i <= stageIdx ? 'text-indigo-700 dark:text-indigo-300' : 'text-slate-400 dark:text-slate-500'}">${esc(st.short)}</div>
-                        </div>
-                      `).join('')}
-                    </div>
-                  `}
-
-                  ${reversedLogs.length ? `
-                    <div class="space-y-1.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                      <div class="flex flex-wrap items-center justify-between gap-2">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
-                          Catatan Progres • Revisi Minor: ${o.revisionsUsed || 0}/${o.maxRevisions || state.settings.maxRevisions || 4}
-                        </div>
-                        ${hasMoreLogs ? `<span class="text-[11px] font-semibold text-slate-400 tabular-nums">${isLogsExpanded ? `${reversedLogs.length} riwayat` : `2 dari ${reversedLogs.length} terbaru`}</span>` : ''}
-                      </div>
-                      <div class="space-y-1">
-                        ${visibleLogs.map(l => `
-                          <div class="flex items-start gap-2 text-xs">
-                            <span class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold shrink-0">${esc(l.time)}</span>
-                            <span class="text-slate-700 dark:text-slate-300 pt-0.5">${esc(l.text)}</span>
-                          </div>
-                        `).join('')}
-                      </div>
-                      ${hasMoreLogs ? `
-                        <button
-                          type="button"
-                          data-order-id="${esc(o.id)}"
-                          onclick="app.toggleLogs(this.dataset.orderId)"
-                          class="inline-flex items-center gap-1 pt-0.5 text-[11px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline"
-                        >${isLogsExpanded ? 'Ringkas riwayat ↑' : `Lihat semua riwayat (${reversedLogs.length}) ↓`}</button>
-                      ` : ''}
-                    </div>
-                  ` : ''}
-
-                  ${(formatFiles.length || o.driveLink) ? `
-                    <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-1.5 text-xs">
-                      ${formatFiles.length ? `
-                        <div class="space-y-1">
-                          <div class="font-bold text-slate-600 dark:text-slate-300">File Format${formatFiles.length > 1 ? ` (${formatFiles.length} file)` : ''}:</div>
-                          ${formatFiles.map(f => {
-                            const fileHref = safeFormatFileUrl(f);
-                            const isExternalFile = fileHref.startsWith('http');
-                            return `
-                              <div class="flex flex-wrap items-center justify-between gap-2 pl-2">
-                                <span class="text-slate-600 dark:text-slate-300 break-all">${esc(f.name)} (${formatBytes(f.size)})${f.tooLarge ? ' — kirim juga via Drive/WA' : ''}</span>
-                                ${fileHref ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(f.name)}"`} class="font-bold text-indigo-600 dark:text-indigo-400 hover:underline shrink-0">${isExternalFile ? 'Buka File' : 'Unduh'}</a>` : ''}
-                              </div>
-                            `;
-                          }).join('')}
-                        </div>
-                      ` : ''}
-                      ${o.driveLink ? `
-                        <div class="break-all text-slate-600 dark:text-slate-300">
-                          <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
-                        </div>
-                      ` : ''}
-                    </div>
-                  ` : ''}
-
-                  <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <div class="flex flex-wrap items-center gap-2">
-                      ${!isCancelled ? `<button type="button" onclick="app.openPayment('${esc(o.id)}', '${nextPayStage}')" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs font-bold transition">${nextPayLabel}</button>` : ''}
-                      <button type="button" onclick="app.copyOrderDetail('${esc(o.id)}')" class="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Salin Detail</button>
-                    </div>
-                    <a href="${waUrl}" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Chat WhatsApp Admin</a>
-                  </div>
-                </article>
-              `;
-            }).join('')}
+            <div id="tracking-cards-wrap" class="cards-fade space-y-4">
+              ${renderTrackingCardsHtml(orders, activeFilter, isMulti)}
+            </div>
           </div>
         `;
       }
@@ -1847,20 +2041,20 @@
           <div class="space-y-5 fade-in max-w-4xl mx-auto">
             <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
               <div>
-                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">Tracking Order</h1>
-                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Pantau progres pengerjaan, cek status verifikasi DP/pelunasan, atau buka ulang QRIS pembayaran.</p>
+                <h1 class="text-xl sm:text-2xl font-extrabold text-slate-950 dark:text-white tracking-tight">Tracking Order</h1>
+                <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 mt-0.5">Pantau progres pengerjaan, cek verifikasi DP/pelunasan, atau buka ulang QRIS pembayaran.</p>
               </div>
               <div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
-                <button type="button" onclick="app.refreshTracking()" class="px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">Muat Ulang</button>
-                <button type="button" onclick="app.resetAndNewOrder()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold transition">+ Order Baru</button>
+                <button type="button" onclick="app.refreshTracking()" class="chip-transition px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">Muat Ulang</button>
+                <button type="button" onclick="app.resetAndNewOrder()" class="chip-transition px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs">+ Order Baru</button>
               </div>
             </div>
 
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
+            <div class="bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm">
               <form onsubmit="app.runTrackSearch(event)" class="flex flex-col sm:flex-row gap-2.5">
                 <label for="tracking-search" class="sr-only">Cari kode order lengkap atau nomor WA lengkap</label>
-                <input id="tracking-search" type="search" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Masukkan Kode Order lengkap (misal ZR-2601) atau Nomor WhatsApp..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs sm:text-sm font-bold shrink-0 transition">Lacak</button>
+                <input id="tracking-search" type="search" value="${esc(ui.trackingSearch)}" oninput="app.setTrackingSearch(this.value)" placeholder="Masukkan Kode Order lengkap (misal ZR-2608) atau Nomor WhatsApp..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-950 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                <button type="submit" class="chip-transition px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs">Lacak Pesanan</button>
               </form>
               <div id="tracking-history-wrap">${renderTrackingHistoryHtml()}</div>
             </div>
@@ -1870,17 +2064,17 @@
         `;
       }
 
-      // 4. PEMBAYARAN QRIS
+      // 4. PEMBAYARAN QRIS (Bento Grid + Standout QRIS Card)
       function renderPayment(el) {
         const order = state.ordersById[ui.activePaymentOrderId];
         if (!order) {
           el.innerHTML = `
-            <div class="max-w-xl mx-auto bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 fade-in">
-              <h1 class="text-lg font-extrabold text-slate-900 dark:text-white">Pesanan Tidak Ditemukan</h1>
+            <div class="max-w-xl mx-auto bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-8 text-center space-y-4 fade-in shadow-sm">
+              <h1 class="text-lg font-extrabold text-slate-950 dark:text-white">Pesanan Tidak Ditemukan</h1>
               <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400">Silakan pilih pesanan dari halaman Tracking Order atau buat pesanan baru.</p>
               <div class="flex flex-wrap justify-center gap-2">
-                <button type="button" onclick="app.setTab('tracking')" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Tracking Order</button>
-                <button type="button" onclick="app.setTab('order')" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Buat Pesanan</button>
+                <button type="button" onclick="app.setTab('tracking')" class="chip-transition px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold">Tracking Order</button>
+                <button type="button" onclick="app.setTab('order')" class="chip-transition px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold">Buat Pesanan</button>
               </div>
             </div>
           `;
@@ -1906,44 +2100,45 @@
         el.innerHTML = `
           <div class="space-y-5 fade-in">
             <div class="flex flex-wrap items-center justify-between gap-3">
-              <button type="button" onclick="app.setTab('tracking')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
+              <button type="button" onclick="app.setTab('tracking')" class="chip-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200">
                 ← Kembali ke Tracking
               </button>
               <div class="flex flex-wrap items-center gap-2 text-xs">
                 <span class="px-2.5 py-1 rounded-lg bg-indigo-50 dark:bg-indigo-950/70 border border-indigo-200 dark:border-indigo-800 font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">${esc(order.id)}</span>
-                <span class="px-2.5 py-1 rounded-lg border ${stageBadgeClass(order.stage)} font-bold">${esc(order.stage)}</span>
+                ${renderStageBadge(order.stage)}
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              <section class="lg:col-span-8 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-5">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <section class="lg:col-span-8 bento-card bg-white dark:bg-slate-900 border border-indigo-200/90 dark:border-indigo-800/70 ring-1 ring-indigo-500/10 p-5 sm:p-6 shadow-lg shadow-slate-200/70 dark:shadow-slate-950/60 space-y-5">
                 <div class="flex flex-wrap items-center justify-between gap-3">
-                  <h1 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Pilih Jalur &amp; Tahap Pembayaran</h1>
+                  <h1 class="text-base sm:text-lg font-extrabold text-slate-950 dark:text-white">Pilih Jalur &amp; Tahap Pembayaran</h1>
                   <div class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                    <button type="button" onclick="app.setPaymentStage('dp')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${!isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">DP 50%</button>
-                    <button type="button" onclick="app.setPaymentStage('final')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold transition ${isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">Pelunasan 50%</button>
+                    <button type="button" onclick="app.setPaymentStage('dp')" class="chip-transition px-3.5 py-1.5 rounded-lg text-xs font-bold ${!isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">DP 50%</button>
+                    <button type="button" onclick="app.setPaymentStage('final')" class="chip-transition px-3.5 py-1.5 rounded-lg text-xs font-bold ${isFinal ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-xs' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'}">Pelunasan 50%</button>
                   </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.setPaymentChannel('dana')" class="text-left p-4 rounded-2xl border-2 transition disabled:opacity-60 ${!isBri ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
-                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">DANA Bisnis</div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.setPaymentChannel('dana')" class="bento-card bento-interactive text-left p-4 border-2 disabled:opacity-60 ${!isBri ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/35 shadow-xs' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
+                    <div class="font-extrabold text-sm text-slate-950 dark:text-white">DANA Bisnis</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Scan via semua e-wallet &amp; m-banking</div>
                   </button>
-                  <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.setPaymentChannel('bri')" class="text-left p-4 rounded-2xl border-2 transition disabled:opacity-60 ${isBri ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/35' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
-                    <div class="font-extrabold text-sm text-slate-900 dark:text-white">BRI QRIS</div>
+                  <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.setPaymentChannel('bri')" class="bento-card bento-interactive text-left p-4 border-2 disabled:opacity-60 ${isBri ? 'border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/35 shadow-xs' : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 hover:border-slate-300 dark:hover:border-slate-700'}">
+                    <div class="font-extrabold text-sm text-slate-950 dark:text-white">BRI QRIS</div>
                     <div class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">Scan via BRImo, BCA, DANA, dll.</div>
                   </button>
                 </div>
 
-                <div class="p-4 sm:p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex flex-wrap items-center justify-between gap-3">
+                <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/60 dark:bg-indigo-950/35 border border-indigo-200/80 dark:border-indigo-800/70 flex flex-wrap items-center justify-between gap-3">
                   <div class="space-y-1.5">
-                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">${stageLabel}</div>
-                    <div class="text-2xl sm:text-3xl font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(stageAmount)}</div>
+                    <div class="text-xs font-bold text-indigo-700 dark:text-indigo-300">Nominal Transfer ${stageLabel}</div>
+                    <div class="text-2xl sm:text-3xl font-extrabold text-slate-950 dark:text-white tabular-nums tracking-tight">${formatRp(stageAmount)}</div>
                     <div>${payBadge(stageStatus, stageLabel)}</div>
                   </div>
-                  <button type="button" onclick="app.copyAmount(${stageAmount})" class="px-4 py-2 rounded-xl border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
-                    Salin Nominal
+                  <button type="button" onclick="app.copyAmount(${stageAmount})" title="Salin angka nominal tanpa titik/Rp" class="chip-transition inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-indigo-200 dark:border-indigo-700 bg-white dark:bg-slate-900 hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500 text-xs font-extrabold text-indigo-700 dark:text-indigo-200 shadow-xs">
+                    <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                    <span>Salin Nominal</span>
                   </button>
                 </div>
 
@@ -1963,11 +2158,11 @@
                       />
                     </div>
                     <div class="flex flex-wrap items-center justify-center gap-2">
-                      <button type="button" onclick="app.openQrisZoom()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition">
+                      <button type="button" onclick="app.openQrisZoom()" class="chip-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
                         Perbesar Layar Penuh
                       </button>
-                      <button type="button" onclick="app.downloadActiveQris()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white transition">
+                      <button type="button" onclick="app.downloadActiveQris()" class="chip-transition inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white">
                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                         Simpan Gambar QRIS
                       </button>
@@ -1983,40 +2178,40 @@
                     <div class="flex flex-wrap items-center justify-center gap-2 pt-1 text-xs sm:text-sm">
                       <span class="text-slate-400 font-semibold">NMID:</span>
                       <span class="font-mono font-extrabold text-white tracking-wide break-all">${esc(validNmid)}</span>
-                      <button type="button" onclick="app.copyActiveNmid()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-sky-300 transition">Salin</button>
+                      <button type="button" onclick="app.copyActiveNmid()" class="chip-transition px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-bold text-sky-300">Salin</button>
                     </div>
                   ` : ''}
                 </div>
 
                 <div class="space-y-2.5">
                   ${stageStatus === 'verified' ? `
-                    <div class="p-3.5 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 text-center text-xs sm:text-sm font-extrabold text-teal-700 dark:text-teal-300">
+                    <div class="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-center text-xs sm:text-sm font-extrabold text-emerald-700 dark:text-emerald-300">
                       Pembayaran ${stageLabel} sudah diverifikasi lunas!
                     </div>
                   ` : `
-                    <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.confirmTransfer()" class="w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm transition disabled:opacity-60 disabled:cursor-wait">
+                    <button type="button" ${ui.paymentBusy ? 'disabled' : ''} onclick="app.confirmTransfer()" class="chip-transition w-full py-3.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-xs sm:text-sm font-extrabold shadow-sm disabled:opacity-60 disabled:cursor-wait">
                       ${ui.paymentBusy ? 'Menyimpan konfirmasi...' : (stageStatus === 'pending_verify' ? `Kirim Ulang Konfirmasi ${stageLabel}` : `Saya Sudah Transfer ${stageLabel} (Konfirmasi)`)}
                     </button>
                   `}
-                  <a href="${waUrl}" target="_blank" rel="noopener" class="w-full inline-flex items-center justify-center py-3 px-4 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs sm:text-sm font-bold transition">
+                  <a href="${waUrl}" target="_blank" rel="noopener" class="chip-transition w-full inline-flex items-center justify-center py-3 px-4 rounded-xl border border-teal-300 dark:border-teal-700 bg-teal-50 dark:bg-teal-950/40 hover:bg-teal-100 dark:hover:bg-teal-900/50 text-teal-800 dark:text-teal-300 text-xs sm:text-sm font-bold">
                     ${qrisSrc ? 'Kirim Bukti Transfer ke WhatsApp Admin' : 'Kirim Bukti Transfer / Minta QRIS ke WhatsApp Admin'}
                   </a>
                 </div>
               </section>
 
-              <aside class="lg:col-span-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 lg:sticky lg:top-28">
-                <h2 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Detail Pesanan</h2>
+              <aside class="lg:col-span-4 bento-card bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 sm:p-6 shadow-sm space-y-4 lg:sticky lg:top-28">
+                <h2 class="text-sm sm:text-base font-extrabold text-slate-950 dark:text-white">Detail Pesanan</h2>
                 <div class="space-y-2.5 text-xs">
-                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Layanan</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.serviceName)}</span></div>
-                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Jumlah</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.qty)} ${esc(order.unitLabel)}</span></div>
-                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">${order.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.pptRatio || order.paperSize || '-')}</span></div>
-                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Add-on</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.addonsSummary || 'Tidak ada')}</span></div>
-                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Deadline</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(formatDeadline(order.deadline))}</span></div>
-                  ${order.campusInfo ? `<div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Kampus/Jurusan</span><span class="font-bold text-slate-900 dark:text-white text-right">${esc(order.campusInfo)}</span></div>` : ''}
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Layanan</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(order.serviceName)}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Jumlah</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(order.qty)} ${esc(order.unitLabel)}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">${order.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(order.pptRatio || order.paperSize || '-')}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Add-on</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(order.addonsSummary || 'Tidak ada')}</span></div>
+                  <div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Deadline</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(formatDeadline(order.deadline))}</span></div>
+                  ${order.campusInfo ? `<div class="flex justify-between gap-3"><span class="text-slate-500 dark:text-slate-400 shrink-0">Kampus/Jurusan</span><span class="font-bold text-slate-950 dark:text-white text-right">${esc(order.campusInfo)}</span></div>` : ''}
                   ${formatFiles.length ? `
                     <div class="flex justify-between gap-3">
                       <span class="text-slate-500 dark:text-slate-400 shrink-0">File Format${formatFiles.length > 1 ? ` (${formatFiles.length})` : ''}</span>
-                      <div class="font-bold text-slate-900 dark:text-white text-right space-y-1 min-w-0">
+                      <div class="font-bold text-slate-950 dark:text-white text-right space-y-1 min-w-0">
                         ${formatFiles.map(f => {
                           const fileHref = safeFormatFileUrl(f);
                           const isExternalFile = fileHref.startsWith('http');
@@ -2028,32 +2223,38 @@
                   ${order.driveLink ? `<div class="pt-1 border-t border-slate-100 dark:border-slate-800 break-all"><span class="text-slate-500 dark:text-slate-400 block mb-0.5">Link GDrive / Catatan</span>${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(order.driveLink)}</a>` : `<span class="font-semibold text-slate-800 dark:text-slate-200">${esc(order.driveLink)}</span>`}</div>` : ''}
                 </div>
 
-                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-1.5">
+                <div class="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2">
                   <div class="flex items-center justify-between">
-                    <span class="text-xs font-extrabold text-slate-900 dark:text-white">Total</span>
-                    <span class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 tabular-nums">${formatRp(order.total)}</span>
+                    <span class="text-xs font-extrabold text-slate-950 dark:text-white">Total</span>
+                    <span class="text-xl font-extrabold text-slate-950 dark:text-white tabular-nums">${formatRp(order.total)}</span>
                   </div>
-                  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div class="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                     <span>DP 50%</span>
-                    <span class="font-bold tabular-nums">${formatRp(order.dpAmount)}</span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-extrabold text-indigo-700 dark:text-indigo-300 tabular-nums">${formatRp(order.dpAmount)}</span>
+                      <button type="button" onclick="app.copyAmount(${order.dpAmount})" class="chip-transition px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-[10px] font-bold text-slate-700 dark:text-slate-200">Salin</button>
+                    </div>
                   </div>
-                  <div class="flex items-center justify-between text-xs text-slate-500 dark:text-slate-400">
+                  <div class="flex items-center justify-between gap-2 text-xs text-slate-600 dark:text-slate-300">
                     <span>Pelunasan 50%</span>
-                    <span class="font-bold tabular-nums">${formatRp(order.finalAmount)}</span>
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold tabular-nums">${formatRp(order.finalAmount)}</span>
+                      <button type="button" onclick="app.copyAmount(${order.finalAmount})" class="chip-transition px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-indigo-400 text-[10px] font-bold text-slate-700 dark:text-slate-200">Salin</button>
+                    </div>
                   </div>
                   ${order.groupSplit > 1 ? `
-                    <div class="p-2.5 mt-2 rounded-xl bg-teal-50 dark:bg-teal-950/50 border border-teal-200 dark:border-teal-800 flex items-center justify-between text-xs">
-                      <span class="text-teal-800 dark:text-teal-200 font-semibold">Patungan (${order.groupSplit} org)</span>
-                      <span class="font-extrabold text-teal-700 dark:text-teal-300 tabular-nums">≈ ${formatRp(Math.ceil(order.total / order.groupSplit))}/org</span>
+                    <div class="p-2.5 mt-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 flex items-center justify-between text-xs">
+                      <span class="text-emerald-800 dark:text-emerald-200 font-semibold">Patungan (${order.groupSplit} org)</span>
+                      <span class="font-extrabold text-emerald-700 dark:text-emerald-300 tabular-nums">≈ ${formatRp(Math.ceil(order.total / order.groupSplit))}/org</span>
                     </div>
                   ` : ''}
                 </div>
 
                 <div class="flex flex-col gap-2 pt-2">
-                  <button type="button" onclick="app.copyOrderDetail('${esc(order.id)}')" class="w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100 transition">
+                  <button type="button" onclick="app.copyOrderDetail('${esc(order.id)}')" class="chip-transition w-full py-2.5 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100">
                     Salin Detail Pesanan
                   </button>
-                  <button type="button" onclick="app.resetAndNewOrder()" class="w-full py-2 px-3 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50 transition">
+                  <button type="button" onclick="app.resetAndNewOrder()" class="chip-transition w-full py-2 px-3 rounded-xl text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/50">
                     + Pesan Dokumen Lain
                   </button>
                 </div>
@@ -2091,7 +2292,7 @@
               <div class="flex flex-wrap items-center justify-center gap-2 text-xs sm:text-sm text-white">
                 <span class="text-slate-400">NMID:</span>
                 <span class="font-mono font-extrabold tracking-wide">${esc(validNmid)}</span>
-                <button type="button" onclick="app.copyActiveNmid()" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-sky-300">Salin</button>
+                <button type="button" onclick="app.copyActiveNmid()" class="chip-transition px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-sky-300">Salin</button>
               </div>
             ` : ''}
           </div>
@@ -2121,6 +2322,7 @@
 
       window.app = {
         async setTab(tab) {
+          if (ui.view === tab) return;
           ui.view = tab;
           window.scrollTo({ top: 0, behavior: 'smooth' });
           render();
@@ -2497,15 +2699,69 @@
           toast('Riwayat kode order di perangkat ini telah dihapus.');
         },
         setTrackFilter(filter) {
-          ui.trackFilter = (filter === 'active' || filter === 'done') ? filter : 'all';
-          const wrap = document.getElementById('tracking-list-wrap');
-          if (wrap) wrap.innerHTML = renderTrackingListHtml();
+          const nextFilter = (filter === 'active' || filter === 'done') ? filter : 'all';
+          if (ui.trackFilter === nextFilter) return;
+          ui.trackFilter = nextFilter;
+
+          // Transisi chip halus tanpa merender ulang bar filter (anti-flicker)
+          const filterBar = document.getElementById('tracking-filter-bar');
+          if (filterBar) {
+            filterBar.querySelectorAll('[data-track-filter]').forEach(btn => {
+              const key = btn.getAttribute('data-track-filter');
+              const isAct = key === nextFilter;
+              btn.className = `chip-transition px-3.5 py-1.5 rounded-xl text-xs font-bold border ${
+                isAct
+                  ? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-500 shadow-xs'
+                  : 'bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:border-indigo-400 dark:hover:border-indigo-500'
+              }`;
+            });
+          }
+
+          const cardsWrap = document.getElementById('tracking-cards-wrap');
+          const metaEl = document.getElementById('tracking-result-meta');
+          if (cardsWrap && Array.isArray(ui.trackResults)) {
+            const allOrders = sortOrdersNewestFirst(ui.trackResults);
+            const filtered = filterTrackedOrders(allOrders, nextFilter);
+            const q = String(ui.lastSearchedQuery || ui.trackingSearch || '').trim();
+            const isMulti = allOrders.length > 1;
+
+            if (metaEl) {
+              metaEl.textContent = `Menampilkan ${filtered.length}${filtered.length !== allOrders.length ? ` dari ${allOrders.length}` : ''} pesanan untuk "${q}"${isMulti ? ' • Urut terbaru' : ''}`;
+            }
+
+            cardsWrap.style.opacity = '0.35';
+            requestAnimationFrame(() => {
+              cardsWrap.innerHTML = renderTrackingCardsHtml(filtered, nextFilter, isMulti);
+              requestAnimationFrame(() => {
+                cardsWrap.style.opacity = '1';
+              });
+            });
+          } else {
+            const wrap = document.getElementById('tracking-list-wrap');
+            if (wrap) wrap.innerHTML = renderTrackingListHtml();
+          }
         },
         toggleLogs(orderId) {
           if (!orderId) return;
-          ui.expandedLogs[orderId] = !ui.expandedLogs[orderId];
-          const wrap = document.getElementById('tracking-list-wrap');
-          if (wrap) wrap.innerHTML = renderTrackingListHtml();
+          const nextOpen = !ui.expandedLogs[orderId];
+          ui.expandedLogs[orderId] = nextOpen;
+
+          // Update akordeon in-place tanpa flicker
+          const domKey = safeDomKey(orderId);
+          const bodyEl = document.getElementById(`logs-body-${domKey}`);
+          const chevronEl = document.getElementById(`logs-chevron-${domKey}`);
+          const labelEl = document.getElementById(`logs-toggle-label-${domKey}`);
+
+          if (bodyEl) {
+            bodyEl.classList.toggle('is-open', nextOpen);
+            if (chevronEl) chevronEl.classList.toggle('is-open', nextOpen);
+            if (labelEl) labelEl.textContent = nextOpen ? 'Tutup' : 'Detail';
+            const btn = bodyEl.previousElementSibling;
+            if (btn) btn.setAttribute('aria-expanded', nextOpen ? 'true' : 'false');
+          } else {
+            const wrap = document.getElementById('tracking-list-wrap');
+            if (wrap) wrap.innerHTML = renderTrackingListHtml();
+          }
         },
         clearTrackSearch() {
           ui.trackingSearch = '';
@@ -2593,7 +2849,8 @@
           }
         },
         copyAmount(amount) {
-          copyText(String(Math.round(Number(amount) || 0)), `Nominal ${formatRp(amount)} berhasil disalin!`);
+          const rawDigits = String(Math.round(Number(amount) || 0));
+          copyText(rawDigits, `Nominal ${rawDigits} (${formatRp(amount)}) berhasil disalin!`);
         },
         copyActiveNmid() {
           const order = state.ordersById[ui.activePaymentOrderId];
