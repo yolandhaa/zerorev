@@ -673,7 +673,7 @@
 
           // Payment & WA Tab
           qrisCardTitle: 'Pengaturan QRIS & WhatsApp',
-          qrisCardSub: 'Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.',
+          qrisCardSub: 'Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, foto profil ZeroRev, dan unggah gambar QRIS.',
           studioNameLabel: 'Nama Studio',
           waAdminLabel: 'No. WhatsApp Admin (628xxx)',
           danaMerchantLabel: 'Merchant DANA Bisnis',
@@ -682,6 +682,11 @@
           briNmidLabel: 'NMID BRI QRIS',
           maxRevDefaultLabel: 'Maks. Revisi Minor Default',
           mdrPercentLabel: 'Potongan MDR QRIS (%)',
+          brandAvatarLabel: 'Foto Profil ZeroRev (160×160 px, otomatis dikompres)',
+          brandAvatarHint: 'Tampil di pojok kiri bawah sidebar. Kosongkan untuk menampilkan logo default ZR.',
+          uploadingAvatarStatus: 'Mengompres & menyimpan foto profil...',
+          confirmRemoveAvatar: 'Hapus foto profil ZeroRev dan kembali ke logo default ZR?',
+          toastAvatarRemoved: 'Foto profil dihapus, kembali ke logo default ZR.',
           uploadDanaQrisLabel: 'Upload QRIS DANA Bisnis (PNG/JPG/WebP, maks. 2 MB)',
           uploadingDanaQris: 'Mengunggah QRIS DANA...',
           uploadBriQrisLabel: 'Upload QRIS BRI (PNG/JPG/WebP, maks. 2 MB)',
@@ -971,7 +976,7 @@
 
           // Payment & WA Tab
           qrisCardTitle: 'QRIS & WhatsApp Settings',
-          qrisCardSub: 'Configure merchant details, confirmation WhatsApp number, revision limits, and upload QRIS images to Supabase Storage.',
+          qrisCardSub: 'Configure merchant details, confirmation WhatsApp number, revision limits, ZeroRev profile photo, and QRIS images.',
           studioNameLabel: 'Studio Name',
           waAdminLabel: 'Admin WhatsApp No. (628xxx)',
           danaMerchantLabel: 'DANA Business Merchant',
@@ -980,6 +985,11 @@
           briNmidLabel: 'BRI QRIS NMID',
           maxRevDefaultLabel: 'Default Max Minor Revisions',
           mdrPercentLabel: 'QRIS MDR Fee (%)',
+          brandAvatarLabel: 'ZeroRev Profile Photo (160×160 px, auto-compressed)',
+          brandAvatarHint: 'Shown at the bottom-left sidebar. Leave empty to display the default ZR logo.',
+          uploadingAvatarStatus: 'Compressing & saving profile photo...',
+          confirmRemoveAvatar: 'Remove ZeroRev profile photo and revert to default ZR logo?',
+          toastAvatarRemoved: 'Profile photo removed, reverted to default ZR logo.',
           uploadDanaQrisLabel: 'Upload DANA Business QRIS (PNG/JPG/WebP, max 2 MB)',
           uploadingDanaQris: 'Uploading DANA QRIS...',
           uploadBriQrisLabel: 'Upload BRI QRIS (PNG/JPG/WebP, max 2 MB)',
@@ -1067,8 +1077,8 @@
       const ADMIN_EMAIL = '2503009@itg.ac.id';
       const QRIS_BUCKET = 'qris';
       const FORMAT_BUCKET = 'order-formats';
-      const BRAND_AVATAR_PATH = 'brand/zerorev-avatar.webp';
-      const MAX_AVATAR_BYTES = 150 * 1024;
+      const AVATAR_SIZE = 160;
+      const AVATAR_QUALITY = 0.85;
 
       const DEFAULT_WA = '6285861898261';
       const OLD_PLACEHOLDER_WA = '6281234567890';
@@ -1144,7 +1154,7 @@
       }
 
       // ==========================================================
-      // KOMPRESI FOTO PROFIL OTOMATIS VIA HTML5 CANVAS (<= 150 KB)
+      // KOMPRESI FOTO PROFIL 160x160 PX VIA HTML5 CANVAS (~10-15 KB)
       // ==========================================================
       function loadImageFromFile(file) {
         return new Promise((resolve, reject) => {
@@ -1162,54 +1172,88 @@
         });
       }
 
-      function canvasToBlob(canvas, mimeType, quality) {
-        return new Promise((resolve) => {
-          canvas.toBlob((blob) => resolve(blob), mimeType, quality);
-        });
+      function estimateDataUrlBytes(dataUrl) {
+        const commaIdx = String(dataUrl || '').indexOf(',');
+        if (commaIdx === -1) return 0;
+        const base64 = dataUrl.slice(commaIdx + 1);
+        const padding = base64.endsWith('==') ? 2 : (base64.endsWith('=') ? 1 : 0);
+        return Math.max(0, Math.floor((base64.length * 3) / 4) - padding);
       }
 
-      async function compressAvatarImage(file, maxBytes = MAX_AVATAR_BYTES) {
+      async function compressAvatarToDataUrl(file) {
         const img = await loadImageFromFile(file);
         const srcW = img.naturalWidth || img.width;
         const srcH = img.naturalHeight || img.height;
+        if (!srcW || !srcH) throw new Error('Dimensi gambar tidak valid.');
+
         const cropSize = Math.min(srcW, srcH);
         const sx = Math.floor((srcW - cropSize) / 2);
         const sy = Math.floor((srcH - cropSize) / 2);
 
-        const targetDims = [384, 320, 256, 192, 144];
-        const qualities = [0.88, 0.80, 0.72, 0.64, 0.55, 0.45, 0.36];
-        let bestBlob = null;
+        const canvas = document.createElement('canvas');
+        canvas.width = AVATAR_SIZE;
+        canvas.height = AVATAR_SIZE;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) throw new Error('HTML5 Canvas tidak tersedia.');
 
-        for (const dim of targetDims) {
-          const size = Math.min(dim, cropSize);
-          const canvas = document.createElement('canvas');
-          canvas.width = size;
-          canvas.height = size;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) throw new Error('HTML5 Canvas tidak tersedia.');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.clearRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+        ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
 
-          ctx.imageSmoothingEnabled = true;
-          ctx.imageSmoothingQuality = 'high';
-          ctx.clearRect(0, 0, size, size);
-          ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, size, size);
-
-          for (const q of qualities) {
-            let blob = await canvasToBlob(canvas, 'image/webp', q);
-            if (!blob || blob.type !== 'image/webp') {
-              blob = await canvasToBlob(canvas, 'image/jpeg', q);
-            }
-            if (!blob) continue;
-            if (!bestBlob || blob.size < bestBlob.size) {
-              bestBlob = blob;
-            }
-            if (blob.size <= maxBytes) {
-              return blob;
-            }
+        let dataUrl = '';
+        try {
+          const webpUrl = canvas.toDataURL('image/webp', AVATAR_QUALITY);
+          if (webpUrl && webpUrl.startsWith('data:image/webp')) {
+            dataUrl = webpUrl;
           }
+        } catch {}
+
+        if (!dataUrl) {
+          ctx.fillStyle = '#0f172a';
+          ctx.fillRect(0, 0, AVATAR_SIZE, AVATAR_SIZE);
+          ctx.drawImage(img, sx, sy, cropSize, cropSize, 0, 0, AVATAR_SIZE, AVATAR_SIZE);
+          dataUrl = canvas.toDataURL('image/jpeg', AVATAR_QUALITY);
         }
 
-        if (!bestBlob) throw new Error('Gagal mengompresi gambar.');
-        return bestBlob;
+        if (!dataUrl || !dataUrl.startsWith('data:image/')) {
+          throw new Error('Gagal mengompresi gambar avatar.');
+        }
+
+        return {
+          dataUrl,
+          bytes: estimateDataUrlBytes(dataUrl)
+        };
+      }
+
+      function getActiveBrandAvatar() {
+        return safeImageSrc(state.settings.brandAvatar || state.settings.brandAvatarUrl || '');
+      }
+
+      function applyBrandAvatarToDom(src) {
+        const validSrc = safeImageSrc(src);
+        const targets = [
+          { imgId: 'brand-avatar-img', fbId: 'brand-avatar-fallback' },
+          { imgId: 'settings-brand-avatar-img', fbId: 'settings-brand-avatar-fallback' }
+        ];
+
+        targets.forEach(({ imgId, fbId }) => {
+          const imgEl = document.getElementById(imgId);
+          const fbEl = document.getElementById(fbId);
+          if (imgEl) {
+            if (validSrc) {
+              imgEl.src = validSrc;
+              imgEl.classList.remove('hidden');
+            } else {
+              imgEl.removeAttribute('src');
+              imgEl.classList.add('hidden');
+            }
+          }
+          if (fbEl) {
+            fbEl.classList.toggle('hidden', Boolean(validSrc));
+            fbEl.classList.toggle('flex', !validSrc);
+          }
+        });
       }
 
       // ==========================================================
@@ -1506,6 +1550,7 @@
         return {
           settings: {
             studioName: 'ZeroRev',
+            brandAvatar: '',
             brandAvatarUrl: '',
             whatsapp: DEFAULT_WA,
             mdrPercent: 0.7,
@@ -1545,6 +1590,9 @@
         const rr = (remoteRates && typeof remoteRates === 'object') ? remoteRates : {};
 
         const mergedSettings = { ...def.settings, ...rs };
+        if (!mergedSettings.brandAvatar && mergedSettings.brandAvatarUrl) {
+          mergedSettings.brandAvatar = mergedSettings.brandAvatarUrl;
+        }
         if (!mergedSettings.whatsapp || mergedSettings.whatsapp === OLD_PLACEHOLDER_WA) {
           mergedSettings.whatsapp = DEFAULT_WA;
         }
@@ -2837,7 +2885,7 @@
 
         const actionBadgeCount = m.pendingVerify > 0 ? m.pendingVerify : m.actionRequiredCount;
         const actionBadgeUrgent = m.pendingVerify > 0;
-        const brandAvatarSrc = safeImageSrc(state.settings.brandAvatarUrl);
+        const brandAvatarSrc = getActiveBrandAvatar();
 
         return `
           <div id="zr-sidebar-backdrop" onclick="admin.closeSidebar()" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm transition-opacity duration-200 lg:hidden ${ui.sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}"></div>
@@ -2997,16 +3045,23 @@
                   <label
                     for="brand-avatar-input"
                     title="${esc(t('changePhotoTitle'))}"
-                    class="group relative w-11 h-11 rounded-xl overflow-hidden shrink-0 cursor-pointer ring-1 ring-white/15 shadow-md ${ui.uploadingAvatar ? 'pointer-events-none' : ''}"
+                    class="group relative w-11 h-11 rounded-xl overflow-hidden shrink-0 cursor-pointer ring-1 ring-white/15 shadow-md bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-400 ${ui.uploadingAvatar ? 'pointer-events-none' : ''}"
                   >
-                    ${brandAvatarSrc ? `
-                      <img src="${esc(brandAvatarSrc)}" alt="ZeroRev" class="w-full h-full object-cover" />
-                    ` : `
-                      <div class="w-full h-full bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-400 flex items-center justify-center text-white text-sm font-extrabold tracking-tight select-none">
-                        ZR
-                      </div>
-                    `}
-                    <div class="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center gap-0.5 text-white transition-opacity duration-150 ${ui.uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}">
+                    <div
+                      id="brand-avatar-fallback"
+                      class="w-full h-full bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-400 items-center justify-center text-white text-sm font-extrabold tracking-tight select-none ${brandAvatarSrc ? 'hidden' : 'flex'}"
+                    >
+                      ZR
+                    </div>
+                    <img
+                      id="brand-avatar-img"
+                      ${brandAvatarSrc ? `src="${esc(brandAvatarSrc)}"` : ''}
+                      alt="ZeroRev"
+                      onload="admin.handleAvatarLoad(this, 'brand-avatar-fallback')"
+                      onerror="admin.handleAvatarError(this, 'brand-avatar-fallback')"
+                      class="absolute inset-0 w-full h-full object-cover ${brandAvatarSrc ? '' : 'hidden'}"
+                    />
+                    <div class="absolute inset-0 z-10 bg-slate-950/75 flex flex-col items-center justify-center gap-0.5 text-white transition-opacity duration-150 ${ui.uploadingAvatar ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'}">
                       ${ui.uploadingAvatar ? `
                         <span class="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent animate-spin"></span>
                         <span class="text-[8px] font-extrabold leading-none">${esc(t('uploadingPhoto'))}</span>
@@ -3655,10 +3710,11 @@
       }
 
       // ==========================================================
-      // RENDER: TAB PAYMENT & WA (QRIS & WHATSAPP)
+      // RENDER: TAB PAYMENT & WA (QRIS, AVATAR & WHATSAPP)
       // ==========================================================
       function renderQrisTab() {
         const s = state.settings;
+        const brandAvatarSrc = getActiveBrandAvatar();
         const danaSrc = safeImageSrc(s.danaQrisImage);
         const briSrc = safeImageSrc(s.briQrisImage);
         return `
@@ -3700,6 +3756,51 @@
                 <label class="block text-xs font-bold text-slate-300 mb-1.5">${esc(t('mdrPercentLabel'))}</label>
                 <input name="mdrPercent" type="number" min="0" step="0.1" value="${Number(s.mdrPercent) || 0}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold tabular-nums" />
               </div>
+
+              <!-- Foto Profil ZeroRev (160x160 px -> settings.brandAvatar) -->
+              <div class="sm:col-span-2 p-4 rounded-xl bg-[#0b1120]/70 border border-white/[0.08] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div class="flex items-center gap-3.5 min-w-0">
+                  <div class="relative w-14 h-14 rounded-2xl overflow-hidden shrink-0 ring-1 ring-white/15 shadow-md bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-400">
+                    <div
+                      id="settings-brand-avatar-fallback"
+                      class="w-full h-full bg-gradient-to-br from-blue-600 via-indigo-600 to-amber-400 items-center justify-center text-white text-base font-extrabold tracking-tight select-none ${brandAvatarSrc ? 'hidden' : 'flex'}"
+                    >
+                      ZR
+                    </div>
+                    <img
+                      id="settings-brand-avatar-img"
+                      ${brandAvatarSrc ? `src="${esc(brandAvatarSrc)}"` : ''}
+                      alt="ZeroRev"
+                      onload="admin.handleAvatarLoad(this, 'settings-brand-avatar-fallback')"
+                      onerror="admin.handleAvatarError(this, 'settings-brand-avatar-fallback')"
+                      class="absolute inset-0 w-full h-full object-cover ${brandAvatarSrc ? '' : 'hidden'}"
+                    />
+                  </div>
+                  <div class="min-w-0 space-y-1">
+                    <label class="block text-xs font-bold text-slate-200">${esc(t('brandAvatarLabel'))}</label>
+                    <p class="text-[11px] text-slate-400">${esc(t('brandAvatarHint'))}</p>
+                    ${ui.uploadingAvatar ? `<div class="text-xs font-bold text-indigo-400">${esc(t('uploadingAvatarStatus'))}</div>` : ''}
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center gap-2 shrink-0">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    ${ui.uploadingAvatar ? 'disabled' : ''}
+                    onchange="admin.uploadBrandAvatar(this)"
+                    class="text-xs text-slate-300 max-w-[220px] file:mr-2.5 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500"
+                  />
+                  ${brandAvatarSrc ? `
+                    <button
+                      type="button"
+                      ${ui.uploadingAvatar ? 'disabled' : ''}
+                      onclick="admin.removeBrandAvatar()"
+                      class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-bold disabled:opacity-50"
+                    >${esc(t('deleteBtn'))}</button>
+                  ` : ''}
+                </div>
+              </div>
+
               <div class="p-4 rounded-xl bg-[#0b1120]/70 border border-white/[0.08] space-y-2.5">
                 <label class="block text-xs font-bold text-slate-200">${esc(t('uploadDanaQrisLabel'))}</label>
                 <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
@@ -3893,6 +3994,26 @@
           const body = document.getElementById('recent-orders-body');
           if (body) body.innerHTML = renderRecentOrdersRowsHtml();
         },
+        handleAvatarLoad(imgEl, fallbackId = 'brand-avatar-fallback') {
+          if (imgEl && imgEl.naturalWidth > 0) {
+            imgEl.classList.remove('hidden');
+            const fb = document.getElementById(fallbackId);
+            if (fb) {
+              fb.classList.add('hidden');
+              fb.classList.remove('flex');
+            }
+          }
+        },
+        handleAvatarError(imgEl, fallbackId = 'brand-avatar-fallback') {
+          if (imgEl) {
+            imgEl.classList.add('hidden');
+          }
+          const fb = document.getElementById(fallbackId);
+          if (fb) {
+            fb.classList.remove('hidden');
+            fb.classList.add('flex');
+          }
+        },
         async uploadBrandAvatar(input) {
           const file = input && input.files && input.files[0];
           if (!file || !sb) return;
@@ -3902,41 +4023,58 @@
             return toast(t('toastInvalidImageType'), 'error');
           }
 
+          const previousAvatar = getActiveBrandAvatar();
           ui.uploadingAvatar = true;
           render();
 
           try {
-            const compressedBlob = await compressAvatarImage(file, MAX_AVATAR_BYTES);
-            const isWebp = compressedBlob.type === 'image/webp';
-            const storagePath = isWebp ? BRAND_AVATAR_PATH : 'brand/zerorev-avatar.jpg';
+            // 1. Kompres ke 160x160 px (WebP / JPEG kualitas 0.85, ~5-15 KB)
+            const { dataUrl, bytes } = await compressAvatarToDataUrl(file);
 
-            const { error: uploadErr } = await sb.storage
-              .from(QRIS_BUCKET)
-              .upload(storagePath, compressedBlob, {
-                contentType: compressedBlob.type || 'image/webp',
-                upsert: true,
-                cacheControl: '3600'
-              });
-            if (uploadErr) throw uploadErr;
+            // 2. Perbarui atribut src <img> avatar di sidebar & Payment/WA seketika
+            applyBrandAvatarToDom(dataUrl);
 
-            const { data: pubData } = sb.storage.from(QRIS_BUCKET).getPublicUrl(storagePath);
-            const basePublicUrl = pubData?.publicUrl || '';
-            if (!basePublicUrl) throw new Error('Gagal mendapatkan URL publik foto profil.');
-
-            // Tambahkan parameter versi agar langsung tampil baru di semua perangkat
-            const versionedUrl = `${basePublicUrl}${basePublicUrl.includes('?') ? '&' : '?'}v=${Date.now()}`;
-            const nextSettings = { ...state.settings, brandAvatarUrl: versionedUrl };
+            // 3. Simpan langsung ke kolom settings.brandAvatar pada app_settings (id = 1)
+            const nextSettings = {
+              ...state.settings,
+              brandAvatar: dataUrl,
+              brandAvatarUrl: ''
+            };
             await persistAppSettings(nextSettings, state.rates);
             state.settings = nextSettings;
 
-            const kbSize = Math.max(1, Math.round(compressedBlob.size / 1024));
+            const kbSize = Math.max(1, Math.round(bytes / 1024));
             toast(t('toastAvatarUploaded', kbSize));
           } catch (err) {
             console.error('uploadBrandAvatar gagal:', err);
+            applyBrandAvatarToDom(previousAvatar);
             toast(t('toastAvatarUploadFailed', err.message || t('toastServerErr')), 'error');
           } finally {
             ui.uploadingAvatar = false;
             if (input) input.value = '';
+            render();
+          }
+        },
+        async removeBrandAvatar() {
+          if (!sb || !confirm(t('confirmRemoveAvatar'))) return;
+
+          ui.uploadingAvatar = true;
+          render();
+          try {
+            const nextSettings = {
+              ...state.settings,
+              brandAvatar: '',
+              brandAvatarUrl: ''
+            };
+            await persistAppSettings(nextSettings, state.rates);
+            state.settings = nextSettings;
+            applyBrandAvatarToDom('');
+            toast(t('toastAvatarRemoved'));
+          } catch (err) {
+            console.error('removeBrandAvatar gagal:', err);
+            toast(t('toastAvatarUploadFailed', err.message || t('toastServerErr')), 'error');
+          } finally {
+            ui.uploadingAvatar = false;
             render();
           }
         },
