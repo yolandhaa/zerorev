@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="id" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -10,13 +10,12 @@
     try {
       const p = new URLSearchParams(window.location.search);
       if (p.get('akses') === 'zr2026') {
-        document.title = 'Admin Panel — ZeroRev';
-        if (localStorage.getItem('zerorev_theme_v1') === 'dark') {
-          document.documentElement.classList.add('dark');
-          document.documentElement.style.colorScheme = 'dark';
-        } else {
-          document.documentElement.style.colorScheme = 'light';
-        }
+        document.title = 'ZeroRev — Ops Workspace';
+        document.documentElement.classList.add('dark');
+        document.documentElement.style.colorScheme = 'dark';
+      } else {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.style.colorScheme = 'light';
       }
     } catch {}
   </script>
@@ -45,42 +44,68 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
 
   <style>
-    :root { color-scheme: light; }
-    html.dark { color-scheme: dark; }
-    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    :root {
+      color-scheme: dark;
+      --zr-bg-deep: #0b1120;
+      --zr-bg-base: #0f172a;
+      --zr-surface: #131c31;
+      --zr-surface-elevated: #1e293b;
+      --zr-border: rgba(255, 255, 255, 0.08);
+      --zr-border-hover: rgba(255, 255, 255, 0.16);
+      --zr-text-primary: #f8fafc;
+      --zr-text-secondary: #94a3b8;
+      --zr-indigo: #6366f1;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
       font-family: 'Plus Jakarta Sans', Inter, system-ui, -apple-system, sans-serif;
-      background-color: #F8FAFC;
-      color: #0F172A;
+      background-color: var(--zr-bg-deep);
+      background-image:
+        radial-gradient(920px 440px at 70% -140px, rgba(99, 102, 241, 0.11), transparent 72%),
+        radial-gradient(700px 360px at 10% 100%, rgba(14, 165, 233, 0.06), transparent 70%);
+      color: var(--zr-text-primary);
       margin: 0;
-      transition: background-color 0.2s ease, color 0.2s ease;
+      min-height: 100vh;
     }
-    html.dark body {
-      background-color: #020617;
-      color: #F1F5F9;
+
+    html:not(.dark) body {
+      background-color: #F8FAFC;
+      background-image: none;
+      color: #0F172A;
     }
+
     svg { max-width: 100%; max-height: 100%; }
-    .w-3\.5 { width: 0.875rem; height: 0.875rem; }
-    .w-4 { width: 1rem; height: 1rem; }
-    .w-5 { width: 1.25rem; height: 1.25rem; }
-    .w-6 { width: 1.5rem; height: 1.5rem; }
-    .w-7 { width: 1.75rem; height: 1.75rem; }
-    .w-9 { width: 2.25rem; height: 2.25rem; }
-    .w-12 { width: 3rem; height: 3rem; }
     .tabular-nums { font-variant-numeric: tabular-nums; }
+
+    /* Custom Scrollbar */
     ::-webkit-scrollbar { width: 6px; height: 6px; }
     ::-webkit-scrollbar-track { background: transparent; }
-    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
-    html.dark ::-webkit-scrollbar-thumb { background: #334155; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.24); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.42); }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    .fade-in { animation: fadeIn 0.2s ease-out; }
+
+    /* Animations */
+    .fade-in { animation: fadeIn 0.22s ease-out both; }
     @keyframes fadeIn {
-      from { opacity: 0; transform: translateY(4px); }
+      from { opacity: 0; transform: translateY(5px); }
       to { opacity: 1; transform: translateY(0); }
     }
 
-    /* Efek 2: Status Pulse Dot (Indikator Live) */
+    .tab-panel-enter {
+      animation: tabPanelEnter 0.26s cubic-bezier(0.22, 1, 0.36, 1) both;
+    }
+    @keyframes tabPanelEnter {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Pulse Dot (Indikator Live) */
     .pulse-dot {
       position: relative;
       display: inline-flex;
@@ -99,8 +124,8 @@
       position: absolute;
       inset: 0;
       border-radius: 9999px;
-      background-color: #10B981;
-      opacity: 0.7;
+      background-color: #34d399;
+      opacity: 0.72;
       animation: livePulseRing 2s cubic-bezier(0.24, 0, 0.38, 1) infinite;
     }
     .pulse-dot::after {
@@ -109,73 +134,140 @@
       width: 100%;
       height: 100%;
       border-radius: 9999px;
-      background-color: #10B981;
-      box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.16);
-    }
-    html.dark .pulse-dot::before,
-    html.dark .pulse-dot::after {
-      background-color: #34D399;
+      background-color: #34d399;
+      box-shadow: 0 0 8px rgba(52, 211, 153, 0.65);
     }
     @keyframes livePulseRing {
-      0% {
-        transform: scale(0.95);
-        opacity: 0.75;
-      }
-      70% {
-        transform: scale(2.25);
-        opacity: 0;
-      }
-      100% {
-        transform: scale(2.25);
-        opacity: 0;
-      }
+      0% { transform: scale(0.95); opacity: 0.75; }
+      70% { transform: scale(2.3); opacity: 0; }
+      100% { transform: scale(2.3); opacity: 0; }
     }
 
-    /* Efek 3: Sliding Nav Indicator & Transisi Tab Mulus */
-    .nav-tab-indicator {
-      position: absolute;
-      left: 0;
-      top: 0;
-      z-index: 0;
-      border-radius: 0.75rem;
-      background-color: #4F46E5;
-      box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.32);
-      pointer-events: none;
-      opacity: 0;
-      will-change: transform, width;
-      transition:
-        transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        width 0.28s cubic-bezier(0.22, 1, 0.36, 1),
-        opacity 0.18s ease,
-        background-color 0.22s ease;
-    }
-    html.dark .nav-tab-indicator {
-      background-color: #4F46E5;
-      box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.38);
-    }
-    .nav-tab-btn {
+    /* Bento Card Surface */
+    .bento-card {
       position: relative;
-      z-index: 1;
-      transition:
-        color 0.22s ease,
-        background-color 0.2s ease,
-        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+      border-radius: 1.125rem;
+      background: linear-gradient(180deg, rgba(22, 32, 51, 0.92) 0%, rgba(15, 23, 42, 0.96) 100%);
+      border: 1px solid var(--zr-border);
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.045),
+        0 18px 38px -22px rgba(2, 6, 23, 0.85);
+      transition: border-color 0.22s ease, box-shadow 0.22s ease, transform 0.22s ease;
     }
-    .nav-tab-btn:active {
-      transform: scale(0.97);
-    }
-    .nav-tab-badge {
-      transition: background-color 0.22s ease, color 0.22s ease;
-    }
-    .tab-panel-enter {
-      animation: tabPanelEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
-    }
-    @keyframes tabPanelEnter {
-      from { opacity: 0; transform: translateY(8px); }
-      to { opacity: 1; transform: translateY(0); }
+    .bento-card:hover {
+      border-color: rgba(255, 255, 255, 0.13);
     }
 
-    /* Efek 3: Transisi Filter Chip Status & Daftar Pesanan */
+    .bento-sub-stat {
+      border-radius: 0.875rem;
+      background: rgba(11, 17, 32, 0.62);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.18s ease;
+    }
+    .bento-sub-stat:hover {
+      border-color: rgba(255, 255, 255, 0.14);
+      background: rgba(15, 23, 42, 0.85);
+    }
+
+    /* Sidebar */
+    .zr-sidebar {
+      background: linear-gradient(180deg, #0b1120 0%, #0d1527 100%);
+      border-right: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .sidebar-item {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.625rem;
+      padding: 0.5625rem 0.75rem;
+      border-radius: 0.75rem;
+      font-size: 0.8125rem;
+      font-weight: 600;
+      color: #94a3b8;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: background-color 0.18s ease, color 0.18s ease, border-color 0.18s ease, transform 0.14s ease;
+    }
+    .sidebar-item:hover {
+      color: #f8fafc;
+      background-color: rgba(255, 255, 255, 0.045);
+    }
+    .sidebar-item:active {
+      transform: scale(0.985);
+    }
+    .sidebar-item.is-active {
+      color: #f8fafc;
+      background: linear-gradient(90deg, rgba(99, 102, 241, 0.22) 0%, rgba(99, 102, 241, 0.08) 100%);
+      border-color: rgba(99, 102, 241, 0.34);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .sidebar-item.is-active .sidebar-icon {
+      color: #a5b4fc;
+    }
+
+    /* Segmented Controls / Switcher */
+    .zr-segment {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem;
+      border-radius: 0.75rem;
+      background-color: rgba(11, 17, 32, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .zr-segment-btn {
+      white-space: nowrap;
+      padding: 0.375rem 0.75rem;
+      border-radius: 0.5625rem;
+      font-size: 0.75rem;
+      line-height: 1rem;
+      font-weight: 700;
+      color: #94a3b8;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+    .zr-segment-btn:hover {
+      color: #f8fafc;
+    }
+    .zr-segment-btn[data-active="true"] {
+      background-color: #1e293b;
+      color: #c7d2fe;
+      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.38), 0 2px 8px -2px rgba(2, 6, 23, 0.65);
+    }
+
+    /* Growth Badge */
+    .revenue-growth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.2rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      line-height: 1.125rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+    .revenue-growth-badge--up {
+      background-color: rgba(16, 185, 129, 0.16);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.28);
+    }
+    .revenue-growth-badge--down {
+      background-color: rgba(244, 63, 94, 0.16);
+      color: #fb7185;
+      border: 1px solid rgba(251, 113, 133, 0.28);
+    }
+    .revenue-growth-badge--flat {
+      background-color: rgba(148, 163, 184, 0.14);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.22);
+    }
+
+    /* Filter Chips in All Orders */
     .filter-chip {
       display: inline-flex;
       align-items: center;
@@ -186,57 +278,35 @@
       font-size: 0.75rem;
       line-height: 1rem;
       font-weight: 700;
-      border: 1px solid #E2E8F0;
-      background-color: #FFFFFF;
-      color: #475569;
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      background-color: rgba(15, 23, 42, 0.88);
+      color: #cbd5e1;
       cursor: pointer;
-      transition:
-        background-color 0.22s ease,
-        color 0.22s ease,
-        border-color 0.22s ease,
-        box-shadow 0.22s ease,
-        transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
-    }
-    html.dark .filter-chip {
-      border-color: #334155;
-      background-color: #0F172A;
-      color: #CBD5E1;
+      transition: all 0.2s ease;
     }
     .filter-chip:hover:not(.is-active) {
-      background-color: #F1F5F9;
-      border-color: #CBD5E1;
-      color: #0F172A;
+      background-color: #1e293b;
+      border-color: rgba(255, 255, 255, 0.18);
+      color: #f8fafc;
       transform: translateY(-1px);
-    }
-    html.dark .filter-chip:hover:not(.is-active) {
-      background-color: #1E293B;
-      border-color: #475569;
-      color: #F8FAFC;
     }
     .filter-chip:active {
       transform: scale(0.96);
     }
     .filter-chip.is-active {
-      background-color: #4F46E5;
-      border-color: #4F46E5;
-      color: #FFFFFF;
-      box-shadow: 0 4px 12px -2px rgba(79, 70, 229, 0.35);
-    }
-    html.dark .filter-chip.is-active {
-      background-color: #6366F1;
-      border-color: #6366F1;
-      color: #FFFFFF;
-      box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.4);
+      background-color: #6366f1;
+      border-color: #6366f1;
+      color: #ffffff;
+      box-shadow: 0 4px 14px -2px rgba(99, 102, 241, 0.45);
     }
     .filter-chip-dot {
       width: 0.4375rem;
       height: 0.4375rem;
       border-radius: 9999px;
       flex-shrink: 0;
-      transition: background-color 0.22s ease, box-shadow 0.22s ease;
     }
     .filter-chip.is-active .filter-chip-dot {
-      background-color: #FFFFFF !important;
+      background-color: #ffffff !important;
       box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.28);
     }
     .filter-chip-count {
@@ -250,20 +320,17 @@
       font-size: 0.6875rem;
       font-weight: 800;
       font-variant-numeric: tabular-nums;
-      background-color: #F1F5F9;
-      color: #475569;
-      transition: background-color 0.22s ease, color 0.22s ease;
-    }
-    html.dark .filter-chip-count {
-      background-color: #1E293B;
-      color: #94A3B8;
+      background-color: rgba(30, 41, 59, 0.95);
+      color: #94a3b8;
     }
     .filter-chip.is-active .filter-chip-count {
       background-color: rgba(255, 255, 255, 0.22);
-      color: #FFFFFF;
+      color: #ffffff;
     }
+
+    /* Smooth List Swap */
     .orders-list-animated {
-      transition: opacity 0.22s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: opacity, transform;
     }
     .orders-list-animated.is-swapping {
@@ -271,415 +338,41 @@
       transform: translateY(6px);
     }
 
+    /* Form Controls Dark Mode */
+    .zr-input {
+      background-color: #0b1120;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      color: #f8fafc;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+    .zr-input:focus {
+      outline: none;
+      border-color: rgba(99, 102, 241, 0.65);
+      box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18);
+    }
+    .zr-input::placeholder {
+      color: #64748b;
+    }
+    select.zr-input option {
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+
     @media (prefers-reduced-motion: reduce) {
       .pulse-dot::before { animation: none; opacity: 0; }
       .tab-panel-enter, .fade-in { animation: none !important; }
-      .nav-tab-indicator,
-      .nav-tab-btn,
-      .nav-tab-badge,
-      .filter-chip,
-      .filter-chip-dot,
-      .filter-chip-count,
-      .orders-list-animated {
-        transition: none !important;
-      }
-    }
-  </style>
-
-  <style id="zerorev-bento-dark-theme">
-    /* ==========================================================================
-       ZeroRev Admin — Dark Mode + Bento Grid Theme
-       ========================================================================== */
-    :root {
-      --bento-page-bg: #f8fafc;
-      --bento-card-bg: #ffffff;
-      --bento-card-bg-alt: #f8fafc;
-      --bento-card-hover: #ffffff;
-      --bento-border: rgba(15, 23, 42, 0.08);
-      --bento-border-hover: rgba(15, 23, 42, 0.16);
-      --bento-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -16px rgba(15, 23, 42, 0.12);
-      --bento-shadow-hover: 0 14px 28px -18px rgba(15, 23, 42, 0.18);
-      --bento-radius: 1rem; /* rounded-2xl */
-      --bento-muted: #64748b;
-      --bento-heading: #0f172a;
-    }
-
-    html.dark {
-      --bento-page-bg: #0f172a;
-      --bento-card-bg: #1e293b;
-      --bento-card-bg-deep: #162033;
-      --bento-card-hover: #243247;
-      --bento-border: rgba(255, 255, 255, 0.08);
-      --bento-border-hover: rgba(255, 255, 255, 0.15);
-      --bento-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.04),
-        0 14px 32px -18px rgba(2, 6, 23, 0.72);
-      --bento-shadow-hover:
-        inset 0 1px 0 rgba(255, 255, 255, 0.07),
-        0 18px 38px -18px rgba(2, 6, 23, 0.85);
-      --bento-muted: #94a3b8;
-      --bento-heading: #f8fafc;
-    }
-
-    /* Latar utama & header gelap yang tenang di mata */
-    html.dark body.min-h-screen {
-      background-color: var(--bento-page-bg);
-      background-image: radial-gradient(
-        900px 420px at 50% -120px,
-        rgba(99, 102, 241, 0.08),
-        transparent 70%
-      );
-      color: var(--bento-heading);
-    }
-
-    html.dark header.sticky {
-      background-color: rgba(15, 23, 42, 0.86);
-      border-bottom: 1px solid var(--bento-border);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-    }
-
-    /* --------------------------------------------------------------------------
-       1. Struktur Bento Grid Modular (Tab Beranda)
-       -------------------------------------------------------------------------- */
-    .bento-dashboard {
-      display: flex;
-      flex-direction: column;
-      gap: 1.25rem;
-    }
-
-    .bento-kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(1, minmax(0, 1fr));
-      gap: 1rem;
-    }
-
-    @media (min-width: 640px) {
-      .bento-kpi-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-      }
-    }
-
-    @media (min-width: 1024px) {
-      .bento-kpi-grid {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
-      }
-    }
-
-    .bento-charts-grid {
-      display: grid;
-      grid-template-columns: repeat(1, minmax(0, 1fr));
-      gap: 1rem;
-      align-items: stretch;
-    }
-
-    @media (min-width: 1024px) {
-      .bento-charts-grid {
-        grid-template-columns: repeat(12, minmax(0, 1fr));
-      }
-      .bento-chart-card--full {
-        grid-column: span 12 / span 12;
-      }
-      .bento-chart-card--primary {
-        grid-column: span 7 / span 7;
-      }
-      .bento-chart-card--secondary {
-        grid-column: span 5 / span 5;
-      }
-    }
-
-    /* Permukaan kartu Bento dasar */
-    .bento-card {
-      position: relative;
-      overflow: hidden;
-      border-radius: var(--bento-radius);
-      background-color: var(--bento-card-bg);
-      border: 1px solid var(--bento-border);
-      box-shadow: var(--bento-shadow);
-      transition:
-        transform 0.22s cubic-bezier(0.22, 1, 0.36, 1),
-        border-color 0.22s ease,
-        background-color 0.22s ease,
-        box-shadow 0.22s ease;
-    }
-
-    html.dark .bento-card {
-      background: linear-gradient(
-        180deg,
-        rgba(30, 41, 59, 0.94) 0%,
-        rgba(15, 23, 42, 0.96) 100%
-      );
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: var(--bento-shadow);
-    }
-
-    html.dark .bento-card:hover {
-      border-color: var(--bento-border-hover);
-      box-shadow: var(--bento-shadow-hover);
-    }
-
-    /* --------------------------------------------------------------------------
-       2. Kartu KPI & Hierarki Visual Berbasis Aksen Lembut
-       -------------------------------------------------------------------------- */
-    .bento-kpi {
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      min-height: 7.25rem;
-      padding: 1.15rem 1.25rem;
-      --kpi-accent: #60a5fa;
-      --kpi-text-light: #2563eb;
-      --kpi-text-dark: #93c5fd;
-      --kpi-glow-light: rgba(59, 130, 246, 0.08);
-      --kpi-glow-dark: rgba(96, 165, 250, 0.14);
-      --kpi-ring-dark: rgba(96, 165, 250, 0.28);
-    }
-
-    /* Garis aksen tipis di tepi atas kartu */
-    .bento-kpi::before {
-      content: "";
-      position: absolute;
-      inset: 0 0 auto 0;
-      height: 2px;
-      background: linear-gradient(90deg, var(--kpi-accent) 0%, transparent 82%);
-      opacity: 0.78;
-      pointer-events: none;
-    }
-
-    /* Pendar lembut di pojok kanan atas (tidak menyilaukan) */
-    .bento-kpi::after {
-      content: "";
-      position: absolute;
-      top: -2.25rem;
-      right: -2.25rem;
-      width: 7.5rem;
-      height: 7.5rem;
-      border-radius: 9999px;
-      background: radial-gradient(circle, var(--kpi-glow-light) 0%, transparent 70%);
-      pointer-events: none;
-      transition: transform 0.3s ease, opacity 0.3s ease;
-    }
-
-    html.dark .bento-kpi::after {
-      background: radial-gradient(circle, var(--kpi-glow-dark) 0%, transparent 70%);
-    }
-
-    .bento-kpi:hover {
-      transform: translateY(-2px);
-    }
-
-    html.dark .bento-kpi:hover {
-      border-color: var(--kpi-ring-dark);
-    }
-
-    .bento-kpi:hover::after {
-      transform: scale(1.12);
-    }
-
-    /* Label KPI dengan titik indikator warna */
-    .bento-kpi .bento-kpi-label,
-    .bento-kpi > div:first-child {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.5rem;
-      font-size: 0.72rem;
-      font-weight: 700;
-      letter-spacing: 0.025em;
-      text-transform: uppercase;
-      color: var(--bento-muted);
-      position: relative;
-      z-index: 1;
-    }
-
-    .bento-kpi .bento-kpi-label::before,
-    .bento-kpi > div:first-child::before {
-      content: "";
-      width: 0.5rem;
-      height: 0.5rem;
-      border-radius: 9999px;
-      background-color: var(--kpi-accent);
-      box-shadow: 0 0 0 3px var(--kpi-glow-light);
-      flex-shrink: 0;
-    }
-
-    html.dark .bento-kpi .bento-kpi-label::before,
-    html.dark .bento-kpi > div:first-child::before {
-      box-shadow: 0 0 0 3px var(--kpi-glow-dark);
-    }
-
-    /* Angka KPI menonjol & mudah dipindai sekilas */
-    .bento-kpi.bento-card .kpi-counter {
-      position: relative;
-      z-index: 1;
-      margin-top: 0.65rem;
-      font-size: 1.65rem;
-      line-height: 1.15;
-      font-weight: 800;
-      letter-spacing: -0.025em;
-      color: var(--kpi-text-light);
-    }
-
-    html.dark .bento-kpi.bento-card .kpi-counter {
-      color: var(--kpi-text-dark);
-    }
-
-    /* Sub-teks pendukung (misal: Est. MDR) */
-    .bento-kpi .bento-kpi-meta {
-      position: relative;
-      z-index: 1;
-      margin-top: 0.35rem;
-      font-size: 0.7rem;
-      color: var(--bento-muted);
-    }
-
-    /* Variasi Aksen 4 Kartu KPI */
-    /* 1) Total Pesanan — Biru Lembut */
-    .bento-kpi--blue {
-      --kpi-accent: #60a5fa;
-      --kpi-text-light: #1d4ed8;
-      --kpi-text-dark: #93c5fd;
-      --kpi-glow-light: rgba(59, 130, 246, 0.1);
-      --kpi-glow-dark: rgba(96, 165, 250, 0.15);
-      --kpi-ring-dark: rgba(96, 165, 250, 0.3);
-    }
-
-    /* 2) Perlu Verifikasi Bayar — Kuning / Amber Lembut */
-    .bento-kpi--amber {
-      --kpi-accent: #fbbf24;
-      --kpi-text-light: #b45309;
-      --kpi-text-dark: #fcd34d;
-      --kpi-glow-light: rgba(245, 158, 11, 0.11);
-      --kpi-glow-dark: rgba(251, 191, 36, 0.14);
-      --kpi-ring-dark: rgba(251, 191, 36, 0.3);
-    }
-
-    /* 3) Pemasukan Terverifikasi — Hijau Emerald Lembut */
-    .bento-kpi--emerald {
-      --kpi-accent: #34d399;
-      --kpi-text-light: #047857;
-      --kpi-text-dark: #6ee7b7;
-      --kpi-glow-light: rgba(16, 185, 129, 0.1);
-      --kpi-glow-dark: rgba(52, 211, 153, 0.14);
-      --kpi-ring-dark: rgba(52, 211, 153, 0.3);
-    }
-
-    /* 4) Piutang Aktif — Merah / Rose Lembut */
-    .bento-kpi--rose {
-      --kpi-accent: #fb7185;
-      --kpi-text-light: #be123c;
-      --kpi-text-dark: #fda4af;
-      --kpi-glow-light: rgba(244, 63, 94, 0.1);
-      --kpi-glow-dark: rgba(251, 113, 133, 0.14);
-      --kpi-ring-dark: rgba(251, 113, 133, 0.3);
-    }
-
-    /* --------------------------------------------------------------------------
-       3. Kartu Grafik Chart.js & Kontrol Periode
-       -------------------------------------------------------------------------- */
-    .bento-chart-card {
-      padding: 1.25rem;
-      display: flex;
-      flex-direction: column;
-      gap: 1rem;
-    }
-
-    html.dark .bento-chart-card {
-      background: linear-gradient(
-        180deg,
-        #1e293b 0%,
-        #0f172a 100%
-      );
-      border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    /* Kartu khusus Grafik Pemasukan (Smooth Spline Area - Tema Gelap ZeroRev) */
-    .bento-revenue-card {
-      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      color: #f8fafc;
-      box-shadow:
-        inset 0 1px 0 rgba(255, 255, 255, 0.05),
-        0 14px 32px -18px rgba(2, 6, 23, 0.72);
-    }
-
-    .bento-revenue-card:hover {
-      border-color: rgba(99, 102, 241, 0.28);
-    }
-
-    .bento-revenue-card #revenue-period-tabs {
-      background-color: #0f172a;
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 0.75rem;
-    }
-
-    .bento-revenue-card #revenue-period-tabs button[data-period] {
-      color: #94a3b8;
-    }
-
-    .bento-revenue-card #revenue-period-tabs button[data-period]:hover {
-      color: #f8fafc;
-    }
-
-    .bento-revenue-card #revenue-period-tabs button[data-active="true"] {
-      background-color: #1e293b;
-      color: #a5b4fc;
-      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.35), 0 2px 8px -2px rgba(2, 6, 23, 0.5);
-    }
-
-    /* Lencana pertumbuhan pemasukan */
-    .revenue-growth-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.25rem;
-      padding: 0.1875rem 0.625rem;
-      border-radius: 9999px;
-      font-size: 0.75rem;
-      line-height: 1.125rem;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
-      letter-spacing: 0.01em;
-    }
-
-    .revenue-growth-badge--up {
-      background-color: rgba(16, 185, 129, 0.15);
-      color: #34d399;
-      border: 1px solid rgba(52, 211, 153, 0.25);
-    }
-
-    .revenue-growth-badge--down {
-      background-color: rgba(244, 63, 94, 0.15);
-      color: #fb7185;
-      border: 1px solid rgba(251, 113, 133, 0.25);
-    }
-
-    .revenue-growth-badge--flat {
-      background-color: rgba(148, 163, 184, 0.14);
-      color: #94a3b8;
-      border: 1px solid rgba(148, 163, 184, 0.22);
-    }
-
-    /* Penyelarasan banner pintasan di bagian bawah Tab Beranda */
-    html.dark .bento-shortcut {
-      border-radius: var(--bento-radius);
-      border-color: rgba(255, 255, 255, 0.08);
-      box-shadow: var(--bento-shadow);
-    }
-
-    @media (prefers-reduced-motion: reduce) {
-      .bento-card,
-      .bento-kpi,
-      .bento-kpi::after {
+      .bento-card, .bento-sub-stat, .sidebar-item, .filter-chip, .orders-list-animated {
         transition: none !important;
         transform: none !important;
       }
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col bg-[#F8FAFC] dark:bg-slate-950 text-[#0F172A] dark:text-slate-100">
+<body class="min-h-screen flex flex-col">
 
   <div id="admin-root" class="flex-1 flex flex-col"></div>
 
-  <div id="toast-root" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
+  <div id="toast-root" class="fixed bottom-5 right-5 z-[70] flex flex-col gap-2 max-w-[90vw] sm:max-w-sm pointer-events-none"></div>
 
   <script>
     (() => {
@@ -722,6 +415,10 @@
         return;
       }
 
+      // Pastikan Dark Mode aktif untuk Workspace Admin
+      document.documentElement.classList.add('dark');
+      document.documentElement.style.colorScheme = 'dark';
+
       // ==========================================================
       // KONFIGURASI SUPABASE & PARAMETER KEAMANAN
       // ==========================================================
@@ -731,7 +428,6 @@
       const QRIS_BUCKET = 'qris';
       const FORMAT_BUCKET = 'order-formats';
 
-      const THEME_KEY = 'zerorev_theme_v1';
       const DEFAULT_WA = '6285861898261';
       const OLD_PLACEHOLDER_WA = '6281234567890';
       const MAX_QRIS_BYTES = 2 * 1024 * 1024;
@@ -746,7 +442,7 @@
       const IDLE_TIMEOUT_MS = 30 * 60 * 1000;
       const IDLE_CHECK_INTERVAL_MS = 15 * 1000;
 
-      const KPI_ANIM_DURATION_MS = 600;
+      const KPI_ANIM_DURATION_MS = 650;
 
       const STAGES = [
         { key: 'Antre / Menunggu DP', short: 'Antre / DP' },
@@ -776,6 +472,13 @@
         { key: 'formulir_lp', label: ['Formulir', 'LP Tulis'], fullName: 'Formulir LP Tulis', color: '#EC4899' }
       ];
 
+      const SERVICE_SHORTCUTS = [
+        { key: 'laprak', label: 'Laprak', serviceKeys: ['laprak'], color: '#14B8A6' },
+        { key: 'formulir_lp', label: 'Formulir LP Tulis', serviceKeys: ['formulir_lp'], color: '#EC4899' },
+        { key: 'makalah_tb', label: 'Makalah & TB', serviceKeys: ['makalah', 'tb'], color: '#6366F1' },
+        { key: 'ppt_logbook', label: 'PPT & Logbook', serviceKeys: ['ppt', 'logbook'], color: '#F59E0B' }
+      ];
+
       const sb = (window.supabase && typeof window.supabase.createClient === 'function')
         ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
         : null;
@@ -799,13 +502,11 @@
       }
 
       // ==========================================================
-      // EFEK UI RINGAN: KPI COUNTER, NAV INDICATOR & FILTER SWAP
+      // KPI SMOOTH COUNT-UP & TRANSISI UI
       // ==========================================================
       let kpiAnimFrameId = null;
       let shouldAnimateKpi = false;
       let shouldAnimateTabPanel = false;
-      let shouldSlideNavIndicator = false;
-      let prevNavIndicatorRect = null;
       let filterSwapTimerId = null;
 
       function cancelKpiAnimation() {
@@ -853,7 +554,7 @@
         function tick(now) {
           const elapsed = now - startTime;
           const progress = Math.min(1, Math.max(0, elapsed / KPI_ANIM_DURATION_MS));
-          const eased = 1 - Math.pow(1 - progress, 3); // easeOutCubic
+          const eased = 1 - Math.pow(1 - progress, 3);
 
           items.forEach(({ el, target, fmt }) => {
             if (!el.isConnected) return;
@@ -871,82 +572,9 @@
         kpiAnimFrameId = requestAnimationFrame(tick);
       }
 
-      function captureNavIndicatorRect() {
-        const nav = document.getElementById('admin-nav-tabs');
-        if (!nav) {
-          prevNavIndicatorRect = null;
-          return;
-        }
-        const activeBtn = nav.querySelector('.nav-tab-btn[data-active="true"]');
-        if (!activeBtn) {
-          prevNavIndicatorRect = null;
-          return;
-        }
-        prevNavIndicatorRect = {
-          left: activeBtn.offsetLeft,
-          width: activeBtn.offsetWidth,
-          top: activeBtn.offsetTop,
-          height: activeBtn.offsetHeight
-        };
-      }
-
-      function syncNavIndicator(animate = false) {
-        const nav = document.getElementById('admin-nav-tabs');
-        const indicator = document.getElementById('nav-tab-indicator');
-        if (!nav || !indicator) return;
-
-        const activeBtn = nav.querySelector('.nav-tab-btn[data-active="true"]');
-        if (!activeBtn) {
-          indicator.style.opacity = '0';
-          return;
-        }
-
-        const targetLeft = activeBtn.offsetLeft;
-        const targetWidth = activeBtn.offsetWidth;
-        const targetTop = activeBtn.offsetTop;
-        const targetHeight = activeBtn.offsetHeight;
-        const canSlide = animate && prevNavIndicatorRect && !prefersReducedMotion();
-
-        if (canSlide) {
-          indicator.style.transition = 'none';
-          indicator.style.opacity = '1';
-          indicator.style.top = `${prevNavIndicatorRect.top}px`;
-          indicator.style.height = `${prevNavIndicatorRect.height}px`;
-          indicator.style.width = `${prevNavIndicatorRect.width}px`;
-          indicator.style.transform = `translate3d(${prevNavIndicatorRect.left}px, 0, 0)`;
-          void indicator.offsetWidth;
-          indicator.style.transition = '';
-          indicator.style.top = `${targetTop}px`;
-          indicator.style.height = `${targetHeight}px`;
-          indicator.style.width = `${targetWidth}px`;
-          indicator.style.transform = `translate3d(${targetLeft}px, 0, 0)`;
-        } else {
-          indicator.style.transition = 'none';
-          indicator.style.opacity = '1';
-          indicator.style.top = `${targetTop}px`;
-          indicator.style.height = `${targetHeight}px`;
-          indicator.style.width = `${targetWidth}px`;
-          indicator.style.transform = `translate3d(${targetLeft}px, 0, 0)`;
-          void indicator.offsetWidth;
-          indicator.style.transition = '';
-        }
-
-        prevNavIndicatorRect = null;
-      }
-
-      function scrollActiveNavTabIntoView() {
-        const nav = document.getElementById('admin-nav-tabs');
-        const activeBtn = nav ? nav.querySelector('.nav-tab-btn[data-active="true"]') : null;
-        if (activeBtn && typeof activeBtn.scrollIntoView === 'function') {
-          try {
-            activeBtn.scrollIntoView({ behavior: prefersReducedMotion() ? 'auto' : 'smooth', inline: 'nearest', block: 'nearest' });
-          } catch {}
-        }
-      }
-
       function syncFilterChipClasses() {
         document.querySelectorAll('.filter-chip[data-stage]').forEach(chip => {
-          const isActive = chip.dataset.stage === ui.filterStage;
+          const isActive = !ui.filterActionOnly && ui.filterStage === chip.dataset.stage;
           chip.classList.toggle('is-active', isActive);
           chip.setAttribute('aria-pressed', isActive ? 'true' : 'false');
         });
@@ -969,7 +597,7 @@
           target.innerHTML = renderOrdersListHtml();
           void target.offsetWidth;
           target.classList.remove('is-swapping');
-        }, 130);
+        }, 120);
       }
 
       function resetUiAnimationFlags() {
@@ -977,22 +605,31 @@
         clearFilterSwapTimer();
         shouldAnimateKpi = false;
         shouldAnimateTabPanel = false;
-        shouldSlideNavIndicator = false;
-        prevNavIndicatorRect = null;
       }
 
-      window.addEventListener('resize', () => {
-        if (isAdminUser(ui.user)) {
-          syncNavIndicator(false);
+      // Tutup drawer sidebar dengan tombol Escape di HP
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && ui.sidebarOpen) {
+          ui.sidebarOpen = false;
+          syncSidebarDrawerDom();
         }
       });
 
-      if (document.fonts && typeof document.fonts.ready?.then === 'function') {
-        document.fonts.ready.then(() => {
-          if (isAdminUser(ui.user)) {
-            syncNavIndicator(false);
-          }
-        }).catch(() => {});
+      function syncSidebarDrawerDom() {
+        const drawer = document.getElementById('zr-sidebar-drawer');
+        const backdrop = document.getElementById('zr-sidebar-backdrop');
+        if (!drawer || !backdrop) return;
+        if (ui.sidebarOpen) {
+          drawer.classList.remove('-translate-x-full');
+          drawer.classList.add('translate-x-0');
+          backdrop.classList.remove('opacity-0', 'pointer-events-none');
+          backdrop.classList.add('opacity-100', 'pointer-events-auto');
+        } else {
+          drawer.classList.add('-translate-x-full');
+          drawer.classList.remove('translate-x-0');
+          backdrop.classList.add('opacity-0', 'pointer-events-none');
+          backdrop.classList.remove('opacity-100', 'pointer-events-auto');
+        }
       }
 
       // ==========================================================
@@ -1106,13 +743,14 @@
         if (Date.now() - lastActivityAt >= IDLE_TIMEOUT_MS) {
           isIdleLoggingOut = true;
           stopIdleMonitor();
-          destroyCharts();
+          destroyOverviewChart();
           resetUiAnimationFlags();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
           ui.user = null;
-          ui.tab = 'home';
+          ui.tab = 'overview';
+          ui.sidebarOpen = false;
           state = getDefaultState();
           render();
           toast('Sesi berakhir otomatis karena tidak aktif selama 30 menit. Silakan masuk kembali.', 'warning');
@@ -1296,17 +934,6 @@
         };
       }
 
-      function getTheme() {
-        try { return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'; } catch { return 'light'; }
-      }
-
-      function applyTheme(theme) {
-        const isDark = theme === 'dark';
-        document.documentElement.classList.toggle('dark', isDark);
-        document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
-        try { localStorage.setItem(THEME_KEY, isDark ? 'dark' : 'light'); } catch {}
-      }
-
       const formatRp = (num) => 'Rp ' + Math.round(Number(num) || 0).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
       function formatRpCompact(val) {
         const n = Number(val) || 0;
@@ -1389,51 +1016,51 @@
       }
 
       function getDeadlineMeta(val) {
-        if (!val) return { text: '-', cls: 'text-slate-500 dark:text-slate-400', tag: '', ts: Infinity };
+        if (!val) return { text: '-', cls: 'text-slate-400', tag: '', ts: Infinity };
         const ts = new Date(val).getTime();
-        if (isNaN(ts)) return { text: String(val), cls: 'text-slate-500 dark:text-slate-400', tag: '', ts: Infinity };
+        if (isNaN(ts)) return { text: String(val), cls: 'text-slate-400', tag: '', ts: Infinity };
         const diffHours = (ts - Date.now()) / (1000 * 60 * 60);
-        if (diffHours < 0) return { text: formatDeadline(val), cls: 'text-rose-600 dark:text-rose-400', tag: 'Lewat Deadline', ts };
-        if (diffHours <= 24) return { text: formatDeadline(val), cls: 'text-amber-600 dark:text-amber-400', tag: 'H-1 / <24 Jam', ts };
-        return { text: formatDeadline(val), cls: 'text-slate-500 dark:text-slate-400', tag: '', ts };
+        if (diffHours < 0) return { text: formatDeadline(val), cls: 'text-rose-400', tag: 'Lewat Deadline', ts };
+        if (diffHours <= 24) return { text: formatDeadline(val), cls: 'text-amber-400', tag: 'H-1 / <24 Jam', ts };
+        return { text: formatDeadline(val), cls: 'text-slate-400', tag: '', ts };
       }
 
       function renderStageBadge(stage) {
         const map = {
           'Antre / Menunggu DP': {
             label: 'Antre / DP',
-            cls: 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700',
+            cls: 'bg-slate-800/90 text-slate-300 border-slate-700/80',
             pulse: false
           },
           'Dikerjakan': {
             label: 'Dikerjakan',
-            cls: 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+            cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
             pulse: true
           },
           'Preview PDF (Watermark)': {
             label: 'Preview PDF',
-            cls: 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800',
+            cls: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
             pulse: false
           },
           'Revisi Minor / Menunggu Pelunasan': {
             label: 'Revisi / Sisa',
-            cls: 'bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800',
+            cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
             pulse: false
           },
           'Selesai & File Terkirim': {
             label: 'Selesai',
-            cls: 'bg-teal-50 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800',
+            cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
             pulse: false
           },
           'Dibatalkan': {
             label: 'Dibatalkan',
-            cls: 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
             pulse: false
           }
         };
         const info = map[stage] || map['Antre / Menunggu DP'];
         return `
-          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${info.cls}" title="${esc(stage)}">
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border whitespace-nowrap ${info.cls}" title="${esc(stage)}">
             ${info.pulse ? '<span class="pulse-dot pulse-dot--sm" aria-hidden="true"></span>' : ''}
             <span>${esc(info.label)}</span>
           </span>
@@ -1442,21 +1069,25 @@
 
       function toast(message, type = 'success') {
         const root = document.getElementById('toast-root');
+        if (!root) return;
         const el = document.createElement('div');
         const map = {
-          success: 'bg-slate-900 dark:bg-slate-800 text-white border-teal-500/40',
-          warning: 'bg-amber-600 text-white border-amber-400',
-          error: 'bg-rose-600 text-white border-rose-400'
+          success: 'bg-slate-900/95 text-slate-100 border-emerald-500/40',
+          warning: 'bg-amber-600 text-white border-amber-400/60',
+          error: 'bg-rose-600 text-white border-rose-400/60'
         };
-        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-lg text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
+        el.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-2xl backdrop-blur text-xs sm:text-sm font-semibold fade-in ${map[type] || map.success}`;
         el.textContent = message;
         root.appendChild(el);
-        setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s ease'; setTimeout(() => el.remove(), 260); }, 3200);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transition = 'opacity 0.25s ease';
+          setTimeout(() => el.remove(), 260);
+        }, 3200);
       }
 
       let state = getDefaultState();
       let ui = {
-        theme: getTheme(),
         authReady: false,
         user: null,
         loginBusy: false,
@@ -1465,22 +1096,20 @@
         savingSettings: false,
         uploadingQris: '',
         busyOrderId: '',
-        tab: 'home',
+        tab: 'overview',          // 'overview' | 'orders' | 'rates' | 'qris'
+        sidebarOpen: false,
         search: '',
-        filterStage: 'ALL',
+        filterStage: 'ALL',       // 'ALL' | 'IN_PROGRESS' | stage key
+        filterActionOnly: false,
+        filterServiceGroup: 'ALL',// 'ALL' | 'laprak' | 'formulir_lp' | 'makalah_tb' | 'ppt_logbook'
         sortBy: 'newest',
-        showCharts: true,
-        revenuePeriod: '7d'
+        activeChart: 'revenue',   // 'revenue' | 'service' | 'status'
+        revenuePeriod: '7d',      // '7d' | '30d' | 'monthly'
+        recentFilter: 'all'       // 'all' | 'active' | 'done'
       };
 
-      applyTheme(ui.theme);
-
       window.addEventListener('storage', (e) => {
-        if (e.key === THEME_KEY) {
-          ui.theme = getTheme();
-          applyTheme(ui.theme);
-          if (ui.tab !== 'rates' && ui.tab !== 'qris') render();
-        } else if (e.key === LOGIN_LOCK_KEY && !isAdminUser(ui.user)) {
+        if (e.key === LOGIN_LOCK_KEY && !isAdminUser(ui.user)) {
           render();
         }
       });
@@ -1488,42 +1117,29 @@
       // ==========================================================
       // STATISTIK & VISUALISASI DATA (CHART.JS)
       // ==========================================================
-      let charts = {
-        revenue: null,
-        service: null,
-        status: null
-      };
+      let overviewChart = null;
 
-      function destroyChart(key) {
-        if (charts[key]) {
-          try { charts[key].destroy(); } catch {}
-          charts[key] = null;
+      function destroyOverviewChart() {
+        if (overviewChart) {
+          try { overviewChart.destroy(); } catch {}
+          overviewChart = null;
         }
       }
 
-      function destroyCharts() {
-        destroyChart('revenue');
-        destroyChart('service');
-        destroyChart('status');
-      }
+      const CHART_PALETTE = {
+        text: '#CBD5E1',
+        mutedText: '#94A3B8',
+        grid: 'rgba(255, 255, 255, 0.07)',
+        border: '#111a2e',
+        tooltipBg: '#1e293b',
+        tooltipBorder: 'rgba(255, 255, 255, 0.12)',
+        tooltipTitle: '#94a3b8',
+        tooltipBody: '#f8fafc',
+        emptyArc: '#1e293b',
+        fontFamily: '"Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif'
+      };
 
-      function getChartPalette() {
-        const dark = ui.theme === 'dark';
-        return {
-          isDark: dark,
-          text: dark ? '#CBD5E1' : '#334155',
-          mutedText: dark ? '#94A3B8' : '#64748B',
-          grid: dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(226, 232, 240, 0.85)',
-          border: dark ? '#162033' : '#FFFFFF',
-          tooltipBg: dark ? '#1E293B' : '#0F172A',
-          tooltipBorder: dark ? 'rgba(255, 255, 255, 0.12)' : '#1E293B',
-          tooltipTitle: '#F8FAFC',
-          tooltipBody: '#E2E8F0',
-          emptyArc: dark ? '#1E293B' : '#E2E8F0',
-          fontFamily: '"Plus Jakarta Sans", Inter, system-ui, -apple-system, sans-serif'
-        };
-      }
-
+      // Plugin Angka Total Pesanan Sebenarnya di Tengah Doughnut Chart
       const centerTextPlugin = {
         id: 'centerTextPlugin',
         afterDraw(chart, _args, pluginOptions) {
@@ -1532,26 +1148,25 @@
           if (!chartArea) return;
           const cx = (chartArea.left + chartArea.right) / 2;
           const cy = (chartArea.top + chartArea.bottom) / 2;
-          const optTotal = pluginOptions?.total ?? chart.options?.plugins?.centerTextPlugin?.total;
-          const total = (optTotal !== undefined && optTotal !== null && Number.isFinite(Number(optTotal)))
-            ? Number(optTotal)
+          const totalFromOpt = pluginOptions?.total ?? chart.options?.plugins?.centerTextPlugin?.total;
+          const actualTotal = Number.isFinite(Number(totalFromOpt))
+            ? Number(totalFromOpt)
             : (Array.isArray(state.orders) ? state.orders.length : 0);
-          const dark = ui.theme === 'dark';
 
           ctx.save();
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          ctx.fillStyle = dark ? '#F8FAFC' : '#0F172A';
-          ctx.font = '800 24px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-          ctx.fillText(String(total), cx, cy - 8);
-          ctx.fillStyle = dark ? '#94A3B8' : '#64748B';
+          ctx.fillStyle = '#f8fafc';
+          ctx.font = '800 28px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
+          ctx.fillText(String(actualTotal), cx, cy - 9);
+          ctx.fillStyle = '#94a3b8';
           ctx.font = '600 11px "Plus Jakarta Sans", Inter, system-ui, sans-serif';
-          ctx.fillText('Pesanan', cx, cy + 12);
+          ctx.fillText('Total Pesanan', cx, cy + 14);
           ctx.restore();
         }
       };
 
-      // Plugin Garis Crosshair Vertikal + Halo Bercahaya Biru Indigo saat Hover / Sentuh
+      // Plugin Crosshair Vertikal + Titik Hover Bercahaya Biru Indigo
       const revenueHoverGlowPlugin = {
         id: 'revenueHoverGlowPlugin',
         beforeDatasetsDraw(chart) {
@@ -1564,7 +1179,7 @@
           ctx.save();
           const lineGrad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
           lineGrad.addColorStop(0, 'rgba(99, 102, 241, 0.12)');
-          lineGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.45)');
+          lineGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.5)');
           lineGrad.addColorStop(1, 'rgba(99, 102, 241, 0.04)');
 
           ctx.beginPath();
@@ -1585,14 +1200,12 @@
           if (!point) return;
 
           ctx.save();
-          // Pendar luar indigo lembut (glow halo)
           ctx.beginPath();
           ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
-          ctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.28)';
           ctx.fill();
 
-          // Titik inti biru indigo bercahaya dengan cincin putih tegas
-          ctx.shadowColor = 'rgba(99, 102, 241, 0.85)';
+          ctx.shadowColor = 'rgba(99, 102, 241, 0.9)';
           ctx.shadowBlur = 12;
           ctx.beginPath();
           ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
@@ -1717,7 +1330,7 @@
         const maxTotal = totalData.reduce((m, v) => Math.max(m, v), 0);
 
         let growthPct = 0;
-        let growthState = 'flat'; // 'up' | 'down' | 'flat'
+        let growthState = 'flat';
         if (prevTotal > 0) {
           growthPct = Math.round(((total - prevTotal) / prevTotal) * 100);
           growthState = growthPct > 0 ? 'up' : (growthPct < 0 ? 'down' : 'flat');
@@ -1727,21 +1340,9 @@
         }
 
         return {
-          labels,
-          dpData,
-          finData,
-          totalData,
-          countData,
-          totalDp,
-          totalFin,
-          total,
-          prevTotal,
-          growthPct,
-          growthState,
-          periodLabel,
-          prevPeriodLabel,
-          maxTotal,
-          bucketCount: buckets.length
+          labels, dpData, finData, totalData, countData,
+          totalDp, totalFin, total, prevTotal,
+          growthPct, growthState, periodLabel, prevPeriodLabel, maxTotal
         };
       }
 
@@ -1778,13 +1379,12 @@
       }
 
       function computeStatusSeries() {
-        const dark = ui.theme === 'dark';
         const items = [
-          { key: 'Antre / Menunggu DP', label: 'Antre / Menunggu DP', color: dark ? '#64748B' : '#94A3B8', count: 0 },
+          { key: 'Antre / Menunggu DP', label: 'Antre / DP', color: '#64748B', count: 0 },
           { key: 'Dikerjakan', label: 'Dikerjakan', color: '#6366F1', count: 0 },
           { key: 'Preview PDF (Watermark)', label: 'Preview PDF', color: '#0EA5E9', count: 0 },
-          { key: 'Revisi Minor / Menunggu Pelunasan', label: 'Revisi', color: '#F59E0B', count: 0 },
-          { key: 'Selesai & File Terkirim', label: 'Selesai', color: '#14B8A6', count: 0 }
+          { key: 'Revisi Minor / Menunggu Pelunasan', label: 'Revisi / Sisa', color: '#F59E0B', count: 0 },
+          { key: 'Selesai & File Terkirim', label: 'Selesai', color: '#10B981', count: 0 }
         ];
         let cancelledCount = 0;
 
@@ -1804,296 +1404,326 @@
         return { items, total: state.orders.length };
       }
 
-      function renderRevenuePeriodTabsHtml() {
-        const periods = [
-          { key: '7d', label: '7 Hari Terakhir' },
-          { key: '30d', label: '30 Hari Terakhir' },
-          { key: 'monthly', label: 'Per Bulan' }
-        ];
-        return periods.map(p => {
-          const active = ui.revenuePeriod === p.key;
-          return `
-            <button
-              type="button"
-              data-period="${p.key}"
-              data-active="${active ? 'true' : 'false'}"
-              onclick="admin.setRevenuePeriod('${p.key}')"
-              class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
-                active
-                  ? 'bg-[#1e293b] text-indigo-300 shadow-sm'
-                  : 'text-[#94a3b8] hover:text-[#f8fafc]'
-              }"
-            >${p.label}</button>
-          `;
-        }).join('');
+      function renderGrowthBadgeHtml(series) {
+        let badgeText = '0%';
+        let badgeModifier = 'revenue-growth-badge--flat';
+        if (series.growthState === 'up') {
+          badgeText = `↑ +${series.growthPct}%`;
+          badgeModifier = 'revenue-growth-badge--up';
+        } else if (series.growthState === 'down') {
+          badgeText = `↓ ${Math.abs(series.growthPct)}%`;
+          badgeModifier = 'revenue-growth-badge--down';
+        }
+        return `<span id="overview-growth-badge" class="revenue-growth-badge ${badgeModifier}" title="Dibandingkan ${esc(series.prevPeriodLabel)} (${formatRp(series.prevTotal)})">${badgeText}</span>`;
       }
 
-      function renderRevenueChart() {
-        const canvas = document.getElementById('chart-revenue');
-        const totalEl = document.getElementById('revenue-total-amount');
-        const badgeEl = document.getElementById('revenue-growth-badge');
-        const summaryEl = document.getElementById('revenue-chart-summary');
-        if (!canvas || typeof window.Chart !== 'function') return;
-
-        destroyChart('revenue');
-        const pal = getChartPalette();
-        const series = computeRevenueSeries(ui.revenuePeriod);
-
-        // 1. Update angka total besar putih (#f8fafc)
-        if (totalEl) {
-          totalEl.textContent = formatRp(series.total);
+      function renderOverviewChartMetaHtml() {
+        if (ui.activeChart === 'revenue') {
+          const series = computeRevenueSeries(ui.revenuePeriod);
+          const periods = [
+            { key: '7d', label: '7 Hari' },
+            { key: '30d', label: '30 Hari' },
+            { key: 'monthly', label: 'Bulanan' }
+          ];
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-400 tabular-nums">
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#6366f1] shrink-0"></span>
+                  <span>DP: <b class="text-slate-100">${formatRp(series.totalDp)}</b></span>
+                </span>
+                <span class="opacity-35">•</span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full bg-[#34d399] shrink-0"></span>
+                  <span>Pelunasan: <b class="text-slate-100">${formatRp(series.totalFin)}</b></span>
+                </span>
+                <span class="opacity-35 hidden sm:inline">•</span>
+                <span class="text-slate-500">${esc(series.periodLabel)}</span>
+              </div>
+              <div class="zr-segment shrink-0">
+                ${periods.map(p => `
+                  <button
+                    type="button"
+                    data-active="${ui.revenuePeriod === p.key ? 'true' : 'false'}"
+                    onclick="admin.setRevenuePeriod('${p.key}')"
+                    class="zr-segment-btn !py-1 !px-2.5 !text-[11px]"
+                  >${p.label}</button>
+                `).join('')}
+              </div>
+            </div>
+          `;
         }
 
-        // 2. Update lencana persentase pertumbuhan (emerald #34d399 saat naik)
-        if (badgeEl) {
+        if (ui.activeChart === 'service') {
+          const series = computeServiceSeries();
+          return `
+            <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+              <span>Distribusi jumlah order berdasarkan kategori layanan aktif.</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-slate-200 font-bold tabular-nums">${series.total} pesanan</span>
+            </div>
+          `;
+        }
+
+        const series = computeStatusSeries();
+        return `
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
+            <span>Komposisi tahapan pengerjaan seluruh pesanan secara real-time.</span>
+            <span class="px-2.5 py-0.5 rounded-full bg-white/[0.06] border border-white/[0.08] text-slate-200 font-bold tabular-nums">${series.total} pesanan</span>
+          </div>
+        `;
+      }
+
+      function renderActiveOverviewChart() {
+        const canvas = document.getElementById('overview-chart-canvas');
+        const metaWrap = document.getElementById('overview-chart-meta');
+        const emptyLegendEl = document.getElementById('overview-chart-empty-legend');
+        const growthBadgeEl = document.getElementById('overview-growth-badge');
+        if (!canvas) return;
+
+        destroyOverviewChart();
+
+        if (metaWrap) {
+          metaWrap.innerHTML = renderOverviewChartMetaHtml();
+        }
+
+        if (emptyLegendEl) {
+          emptyLegendEl.innerHTML = '';
+          emptyLegendEl.classList.add('hidden');
+          emptyLegendEl.classList.remove('flex');
+        }
+
+        // Perbarui badge pertumbuhan periode di sisi kiri
+        if (growthBadgeEl) {
+          const revSeries = computeRevenueSeries(ui.revenuePeriod);
           let badgeText = '0%';
           let badgeModifier = 'revenue-growth-badge--flat';
-          if (series.growthState === 'up') {
-            badgeText = `↑ +${series.growthPct}%`;
+          if (revSeries.growthState === 'up') {
+            badgeText = `↑ +${revSeries.growthPct}%`;
             badgeModifier = 'revenue-growth-badge--up';
-          } else if (series.growthState === 'down') {
-            badgeText = `↓ ${Math.abs(series.growthPct)}%`;
+          } else if (revSeries.growthState === 'down') {
+            badgeText = `↓ ${Math.abs(revSeries.growthPct)}%`;
             badgeModifier = 'revenue-growth-badge--down';
           }
-          badgeEl.className = `revenue-growth-badge ${badgeModifier}`;
-          badgeEl.textContent = badgeText;
-          badgeEl.title = `Dibandingkan ${series.prevPeriodLabel} (${formatRp(series.prevTotal)})`;
+          growthBadgeEl.className = `revenue-growth-badge ${badgeModifier}`;
+          growthBadgeEl.textContent = badgeText;
+          growthBadgeEl.title = `Dibandingkan ${revSeries.prevPeriodLabel} (${formatRp(revSeries.prevTotal)})`;
         }
 
-        // 3. Update rincian DP & Pelunasan di bawah angka total
-        if (summaryEl) {
-          summaryEl.innerHTML = `
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-[#6366f1] shrink-0"></span>
-              <span>DP: <b class="text-[#f8fafc]">${formatRp(series.totalDp)}</b></span>
-            </span>
-            <span class="opacity-40">•</span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full bg-[#34d399] shrink-0"></span>
-              <span>Pelunasan: <b class="text-[#f8fafc]">${formatRp(series.totalFin)}</b></span>
-            </span>
-            <span class="opacity-40 hidden sm:inline">•</span>
-            <span class="text-[#94a3b8]">${esc(series.periodLabel)}${series.total === 0 ? ' (belum ada pembayaran terverifikasi)' : ''}</span>
-          `;
+        if (typeof window.Chart !== 'function') {
+          const container = canvas.parentElement;
+          if (container) {
+            container.innerHTML = `
+              <div class="h-full flex items-center justify-center rounded-xl bg-amber-500/10 border border-amber-500/30 p-4 text-center text-xs font-semibold text-amber-200">
+                Library Chart.js gagal dimuat dari CDN. Periksa koneksi lalu tekan tombol Muat Ulang.
+              </div>
+            `;
+          }
+          return;
         }
 
-        charts.revenue = new window.Chart(canvas.getContext('2d'), {
-          type: 'line',
-          plugins: [revenueHoverGlowPlugin],
-          data: {
-            labels: series.labels,
-            datasets: [
-              {
-                label: 'Pemasukan Terverifikasi',
-                data: series.totalData,
-                borderColor: '#6366f1',
-                borderWidth: 3,
-                tension: 0.45,
-                cubicInterpolationMode: 'monotone',
-                fill: true,
-                backgroundColor: (context) => {
-                  const { ctx, chartArea } = context.chart;
-                  if (!chartArea) return 'rgba(99, 102, 241, 0.18)';
-                  const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
-                  gradient.addColorStop(0, 'rgba(99, 102, 241, 0.35)');
-                  gradient.addColorStop(0.65, 'rgba(99, 102, 241, 0.08)');
-                  gradient.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
-                  return gradient;
-                },
-                pointRadius: 0,
-                pointHoverRadius: 6,
-                pointHitRadius: 24,
-                pointHoverBackgroundColor: '#6366f1',
-                pointHoverBorderColor: '#ffffff',
-                pointHoverBorderWidth: 2.5
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: { duration: 400 },
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                backgroundColor: '#1e293b',
-                borderColor: 'rgba(255, 255, 255, 0.12)',
-                borderWidth: 1,
-                titleColor: '#94a3b8',
-                bodyColor: '#f8fafc',
-                footerColor: '#cbd5e1',
-                displayColors: false,
-                padding: 12,
-                cornerRadius: 12,
-                caretPadding: 10,
-                titleMarginBottom: 6,
-                footerMarginTop: 8,
-                titleFont: { family: pal.fontFamily, size: 11, weight: '700' },
-                bodyFont: { family: pal.fontFamily, size: 14, weight: '800' },
-                footerFont: { family: pal.fontFamily, size: 11, weight: '600' },
-                callbacks: {
-                  title: (items) => {
-                    if (!items || !items.length) return '';
-                    const idx = items[0].dataIndex;
-                    const cnt = series.countData[idx] || 0;
-                    return `${items[0].label}${cnt ? ` • ${cnt} pesanan` : ''}`;
+        const pal = CHART_PALETTE;
+        const ctx = canvas.getContext('2d');
+
+        if (ui.activeChart === 'revenue') {
+          const series = computeRevenueSeries(ui.revenuePeriod);
+          overviewChart = new window.Chart(ctx, {
+            type: 'line',
+            plugins: [revenueHoverGlowPlugin],
+            data: {
+              labels: series.labels,
+              datasets: [
+                {
+                  label: 'Pemasukan Terverifikasi',
+                  data: series.totalData,
+                  borderColor: '#6366f1',
+                  borderWidth: 3,
+                  tension: 0.45,
+                  cubicInterpolationMode: 'monotone',
+                  fill: true,
+                  backgroundColor: (context) => {
+                    const { ctx: c, chartArea } = context.chart;
+                    if (!chartArea) return 'rgba(99, 102, 241, 0.2)';
+                    const grad = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                    grad.addColorStop(0, 'rgba(99, 102, 241, 0.36)');
+                    grad.addColorStop(0.65, 'rgba(99, 102, 241, 0.08)');
+                    grad.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
+                    return grad;
                   },
-                  label: (ctx) => `Total: ${formatRp(ctx.parsed.y)}`,
-                  footer: (items) => {
-                    if (!items || !items.length) return '';
-                    const idx = items[0].dataIndex;
-                    return [
-                      `DP Terverifikasi : ${formatRp(series.dpData[idx] || 0)}`,
-                      `Pelunasan (Lunas): ${formatRp(series.finData[idx] || 0)}`
-                    ];
+                  pointRadius: 0,
+                  pointHoverRadius: 6,
+                  pointHitRadius: 24,
+                  pointHoverBackgroundColor: '#6366f1',
+                  pointHoverBorderColor: '#ffffff',
+                  pointHoverBorderWidth: 2.5
+                }
+              ]
+            },
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 380 },
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: pal.tooltipBg,
+                  borderColor: pal.tooltipBorder,
+                  borderWidth: 1,
+                  titleColor: pal.tooltipTitle,
+                  bodyColor: pal.tooltipBody,
+                  footerColor: '#cbd5e1',
+                  displayColors: false,
+                  padding: 12,
+                  cornerRadius: 12,
+                  caretPadding: 10,
+                  titleMarginBottom: 6,
+                  footerMarginTop: 8,
+                  titleFont: { family: pal.fontFamily, size: 11, weight: '700' },
+                  bodyFont: { family: pal.fontFamily, size: 14, weight: '800' },
+                  footerFont: { family: pal.fontFamily, size: 11, weight: '600' },
+                  callbacks: {
+                    title: (items) => {
+                      if (!items || !items.length) return '';
+                      const idx = items[0].dataIndex;
+                      const cnt = series.countData[idx] || 0;
+                      return `${items[0].label}${cnt ? ` • ${cnt} pesanan` : ''}`;
+                    },
+                    label: (c) => `Total: ${formatRp(c.parsed.y)}`,
+                    footer: (items) => {
+                      if (!items || !items.length) return '';
+                      const idx = items[0].dataIndex;
+                      return [
+                        `DP Terverifikasi : ${formatRp(series.dpData[idx] || 0)}`,
+                        `Pelunasan (Lunas): ${formatRp(series.finData[idx] || 0)}`
+                      ];
+                    }
+                  }
+                }
+              },
+              scales: {
+                x: {
+                  grid: { display: false },
+                  border: { display: false },
+                  ticks: {
+                    color: '#94a3b8',
+                    autoSkip: true,
+                    maxTicksLimit: ui.revenuePeriod === '30d' ? 8 : 12,
+                    maxRotation: 0,
+                    padding: 8,
+                    font: { family: pal.fontFamily, size: 11, weight: '600' }
+                  }
+                },
+                y: {
+                  beginAtZero: true,
+                  grace: '14%',
+                  suggestedMax: series.maxTotal > 0 ? undefined : 100000,
+                  grid: { color: pal.grid, drawTicks: false },
+                  border: { display: false },
+                  ticks: {
+                    color: '#94a3b8',
+                    maxTicksLimit: 5,
+                    padding: 10,
+                    font: { family: pal.fontFamily, size: 11, weight: '600' },
+                    callback: (val) => formatRpCompact(val)
                   }
                 }
               }
+            }
+          });
+          return;
+        }
+
+        if (ui.activeChart === 'service') {
+          const series = computeServiceSeries();
+          overviewChart = new window.Chart(ctx, {
+            type: 'bar',
+            data: {
+              labels: series.items.map(i => i.label),
+              datasets: [
+                {
+                  label: 'Jumlah Orderan',
+                  data: series.items.map(i => i.count),
+                  backgroundColor: series.items.map(i => i.color),
+                  borderRadius: { topLeft: 8, topRight: 8 },
+                  borderSkipped: 'bottom',
+                  maxBarThickness: 44
+                }
+              ]
             },
-            scales: {
-              x: {
-                grid: { display: false },
-                border: { display: false },
-                ticks: {
-                  color: '#94a3b8',
-                  autoSkip: true,
-                  maxTicksLimit: ui.revenuePeriod === '30d' ? 8 : 12,
-                  maxRotation: 0,
-                  padding: 8,
-                  font: { family: pal.fontFamily, size: 11, weight: '600' }
+            options: {
+              responsive: true,
+              maintainAspectRatio: false,
+              animation: { duration: 350 },
+              interaction: { mode: 'index', intersect: false },
+              plugins: {
+                legend: { display: false },
+                tooltip: {
+                  backgroundColor: pal.tooltipBg,
+                  borderColor: pal.tooltipBorder,
+                  borderWidth: 1,
+                  titleColor: '#f8fafc',
+                  bodyColor: '#cbd5e1',
+                  padding: 12,
+                  cornerRadius: 12,
+                  titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
+                  bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
+                  callbacks: {
+                    title: (items) => {
+                      if (!items || !items.length) return '';
+                      return series.items[items[0].dataIndex]?.fullName || '';
+                    },
+                    label: (c) => {
+                      const val = c.parsed.y || 0;
+                      const pct = series.total > 0 ? Math.round((val / series.total) * 100) : 0;
+                      return ` Jumlah: ${val} pesanan (${pct}%)`;
+                    }
+                  }
                 }
               },
-              y: {
-                beginAtZero: true,
-                grace: '14%',
-                suggestedMax: series.maxTotal > 0 ? undefined : 100000,
-                grid: {
-                  color: 'rgba(255, 255, 255, 0.08)',
-                  drawTicks: false
+              scales: {
+                x: {
+                  grid: { display: false },
+                  border: { color: pal.grid },
+                  ticks: {
+                    color: pal.text,
+                    autoSkip: false,
+                    maxRotation: 0,
+                    font: { family: pal.fontFamily, size: 11, weight: '700' }
+                  }
                 },
-                border: { display: false },
-                ticks: {
-                  color: '#94a3b8',
-                  maxTicksLimit: 5,
-                  padding: 10,
-                  font: { family: pal.fontFamily, size: 11, weight: '600' },
-                  callback: (val) => formatRpCompact(val)
-                }
-              }
-            }
-          }
-        });
-      }
-
-      function renderServiceChart() {
-        const canvas = document.getElementById('chart-service');
-        if (!canvas || typeof window.Chart !== 'function') return;
-
-        destroyChart('service');
-        const pal = getChartPalette();
-        const series = computeServiceSeries();
-
-        charts.service = new window.Chart(canvas.getContext('2d'), {
-          type: 'bar',
-          data: {
-            labels: series.items.map(i => i.label),
-            datasets: [
-              {
-                label: 'Jumlah Orderan',
-                data: series.items.map(i => i.count),
-                backgroundColor: series.items.map(i => i.color),
-                borderRadius: { topLeft: 8, topRight: 8 },
-                borderSkipped: 'bottom',
-                maxBarThickness: 46
-              }
-            ]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            animation: { duration: 350 },
-            interaction: { mode: 'index', intersect: false },
-            plugins: {
-              legend: { display: false },
-              tooltip: {
-                backgroundColor: pal.tooltipBg,
-                borderColor: pal.tooltipBorder,
-                borderWidth: 1,
-                titleColor: pal.tooltipTitle,
-                bodyColor: pal.tooltipBody,
-                padding: 12,
-                cornerRadius: 12,
-                titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
-                bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
-                callbacks: {
-                  title: (items) => {
-                    if (!items || !items.length) return '';
-                    return series.items[items[0].dataIndex]?.fullName || '';
-                  },
-                  label: (ctx) => {
-                    const val = ctx.parsed.y || 0;
-                    const pct = series.total > 0 ? Math.round((val / series.total) * 100) : 0;
-                    return ` Jumlah: ${val} pesanan (${pct}%)`;
+                y: {
+                  beginAtZero: true,
+                  suggestedMax: Math.max(4, series.maxCount + 1),
+                  grid: { color: pal.grid },
+                  border: { display: false },
+                  ticks: {
+                    color: pal.mutedText,
+                    precision: 0,
+                    font: { family: pal.fontFamily, size: 11, weight: '600' }
                   }
                 }
               }
-            },
-            scales: {
-              x: {
-                grid: { display: false },
-                border: { color: pal.grid },
-                ticks: {
-                  color: pal.text,
-                  autoSkip: false,
-                  maxRotation: 0,
-                  font: { family: pal.fontFamily, size: 11, weight: '700' }
-                }
-              },
-              y: {
-                beginAtZero: true,
-                suggestedMax: Math.max(4, series.maxCount + 1),
-                grid: { color: pal.grid },
-                border: { display: false },
-                ticks: {
-                  color: pal.mutedText,
-                  precision: 0,
-                  font: { family: pal.fontFamily, size: 11, weight: '600' }
-                }
-              }
             }
-          }
-        });
-      }
+          });
+          return;
+        }
 
-      function renderStatusChart() {
-        const canvas = document.getElementById('chart-status');
-        const emptyLegendEl = document.getElementById('chart-status-empty-legend');
-        if (!canvas || typeof window.Chart !== 'function') return;
-
-        destroyChart('status');
-        const pal = getChartPalette();
+        // Status Pengerjaan — Doughnut Chart dengan angka total pesanan sebenarnya di tengah
         const series = computeStatusSeries();
         const isEmpty = series.total === 0;
 
-        if (emptyLegendEl) {
-          if (isEmpty) {
-            emptyLegendEl.innerHTML = series.items.map(i => `
-              <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background:${i.color}"></span>
-                <span>${esc(i.label)} (0)</span>
-              </span>
-            `).join('');
-            emptyLegendEl.classList.remove('hidden');
-            emptyLegendEl.classList.add('flex');
-          } else {
-            emptyLegendEl.innerHTML = '';
-            emptyLegendEl.classList.add('hidden');
-            emptyLegendEl.classList.remove('flex');
-          }
+        if (emptyLegendEl && isEmpty) {
+          emptyLegendEl.innerHTML = series.items.map(i => `
+            <span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-slate-400">
+              <span class="w-2 h-2 rounded-full shrink-0" style="background:${i.color}"></span>
+              <span>${esc(i.label)} (0)</span>
+            </span>
+          `).join('');
+          emptyLegendEl.classList.remove('hidden');
+          emptyLegendEl.classList.add('flex');
         }
 
-        charts.status = new window.Chart(canvas.getContext('2d'), {
+        overviewChart = new window.Chart(ctx, {
           type: 'doughnut',
           plugins: [centerTextPlugin],
           data: isEmpty ? {
@@ -2118,7 +1748,7 @@
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            cutout: '64%',
+            cutout: '66%',
             animation: { duration: 350 },
             events: isEmpty ? [] : ['mousemove', 'mouseout', 'click', 'touchstart', 'touchmove'],
             plugins: {
@@ -2127,7 +1757,7 @@
               },
               legend: {
                 display: !isEmpty,
-                position: 'bottom',
+                position: 'right',
                 labels: {
                   color: pal.text,
                   usePointStyle: true,
@@ -2161,17 +1791,17 @@
                 backgroundColor: pal.tooltipBg,
                 borderColor: pal.tooltipBorder,
                 borderWidth: 1,
-                titleColor: pal.tooltipTitle,
-                bodyColor: pal.tooltipBody,
+                titleColor: '#f8fafc',
+                bodyColor: '#cbd5e1',
                 padding: 12,
                 cornerRadius: 12,
                 titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
                 bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
                 callbacks: {
-                  label: (ctx) => {
-                    const val = Number(ctx.parsed) || 0;
+                  label: (c) => {
+                    const val = Number(c.parsed) || 0;
                     const pct = series.total > 0 ? Math.round((val / series.total) * 100) : 0;
-                    return ` ${ctx.label}: ${val} pesanan (${pct}%)`;
+                    return ` ${c.label}: ${val} pesanan (${pct}%)`;
                   }
                 }
               }
@@ -2180,122 +1810,71 @@
         });
       }
 
-      function renderCharts() {
-        const grid = document.getElementById('stats-charts-grid');
-        if (!grid) return;
-
-        if (ui.loadingData && !state.orders.length) {
-          destroyCharts();
-          return;
-        }
-
-        if (typeof window.Chart !== 'function') {
-          destroyCharts();
-          grid.innerHTML = `
-            <div class="bento-card bento-chart-card--full lg:col-span-12 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 rounded-2xl p-5 text-center text-xs sm:text-sm font-semibold text-amber-800 dark:text-amber-200">
-              Library Chart.js gagal dimuat dari CDN. Periksa koneksi internet lalu tekan <b>Muat Ulang</b>.
-            </div>
-          `;
-          return;
-        }
-
-        renderRevenueChart();
-        renderServiceChart();
-        renderStatusChart();
-      }
-
-      function renderStatsSection() {
-        const isInitialLoading = ui.loadingData && !state.orders.length;
-
-        return `
-          <section class="space-y-4" aria-label="Statistik dan Visualisasi Data">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-[#f8fafc]">Statistik &amp; Visualisasi Data</h2>
-                <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Ringkasan pemasukan terverifikasi, kategori layanan, dan status pengerjaan langsung dari Supabase.</p>
-              </div>
-              <button type="button" onclick="admin.toggleChartsSection()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
-                ${ui.showCharts ? 'Sembunyikan Grafik ↑' : 'Tampilkan Grafik ↓'}
-              </button>
-            </div>
-
-            ${ui.showCharts ? `
-              <div id="stats-charts-grid" class="bento-charts-grid grid grid-cols-1 lg:grid-cols-12 gap-4">
-                ${isInitialLoading ? `
-                  <div class="bento-card bento-chart-card--full lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
-                    <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
-                    <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Menyiapkan grafik statistik dari Supabase...</div>
-                  </div>
-                ` : `
-                  <div class="bento-card bento-chart-card bento-revenue-card bento-chart-card--full lg:col-span-12 rounded-2xl p-4 sm:p-5 space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-                      <div class="space-y-1.5 min-w-0">
-                        <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-[#94a3b8]">Pemasukan Keuangan Terverifikasi</h3>
-                        <div class="flex flex-wrap items-center gap-2.5">
-                          <div id="revenue-total-amount" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f8fafc] tabular-nums">Rp 0</div>
-                          <span id="revenue-growth-badge" class="revenue-growth-badge revenue-growth-badge--flat">0%</span>
-                        </div>
-                        <div id="revenue-chart-summary" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#94a3b8] tabular-nums"></div>
-                      </div>
-                      <div id="revenue-period-tabs" class="inline-flex p-1 rounded-xl self-start shrink-0 overflow-x-auto max-w-full no-scrollbar">
-                        ${renderRevenuePeriodTabsHtml()}
-                      </div>
-                    </div>
-                    <div class="relative h-64 sm:h-72 w-full">
-                      <canvas id="chart-revenue"></canvas>
-                    </div>
-                  </div>
-
-                  <div class="bento-card bento-chart-card bento-chart-card--primary lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
-                    <div class="flex flex-wrap items-start justify-between gap-2">
-                      <div class="space-y-0.5">
-                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-[#f8fafc]">Jumlah Orderan per Kategori Layanan</h3>
-                        <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Perbandingan jumlah pesanan untuk setiap jenis layanan.</p>
-                      </div>
-                      <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">${state.orders.length} pesanan</span>
-                    </div>
-                    <div class="relative h-64 sm:h-72 w-full">
-                      <canvas id="chart-service"></canvas>
-                    </div>
-                  </div>
-
-                  <div class="bento-card bento-chart-card bento-chart-card--secondary lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col">
-                    <div class="space-y-0.5">
-                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-[#f8fafc]">Status Pengerjaan</h3>
-                      <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Distribusi status seluruh pesanan saat ini.</p>
-                    </div>
-                    <div class="relative h-64 sm:h-72 w-full flex-1">
-                      <canvas id="chart-status"></canvas>
-                    </div>
-                    <div id="chart-status-empty-legend" class="hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5 pt-1"></div>
-                  </div>
-                `}
-              </div>
-            ` : ''}
-          </section>
-        `;
+      // ==========================================================
+      // METRIK & FILTER PESANAN
+      // ==========================================================
+      function getActionRequiredOrders() {
+        const list = state.orders.filter(o =>
+          o.stage !== 'Dibatalkan' &&
+          (o.dpStatus !== 'verified' || o.finalStatus !== 'verified')
+        );
+        // Prioritaskan yang sudah konfirmasi bukti bayar (pending_verify) terlebih dahulu
+        return list.sort((a, b) => {
+          const prioA = (a.dpStatus === 'pending_verify' || a.finalStatus === 'pending_verify') ? 0 : 1;
+          const prioB = (b.dpStatus === 'pending_verify' || b.finalStatus === 'pending_verify') ? 0 : 1;
+          if (prioA !== prioB) return prioA - prioB;
+          const tsA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+          const tsB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+          return tsB - tsA;
+        });
       }
 
       function getDashboardMetrics() {
         const nonCancelledOrders = state.orders.filter(o => o.stage !== 'Dibatalkan');
         const ongoingCount = state.orders.filter(o => o.stage !== 'Selesai & File Terkirim' && o.stage !== 'Dibatalkan').length;
         const totalOrders = state.orders.length;
+
         const verifiedRevenue = state.orders.reduce((sum, o) => {
           let s = 0;
           if (o.dpStatus === 'verified') s += Number(o.dpAmount) || 0;
           if (o.finalStatus === 'verified') s += Number(o.finalAmount) || 0;
           return sum + s;
         }, 0);
+
         const outstanding = nonCancelledOrders.reduce((sum, o) => {
           let s = 0;
           if (o.dpStatus !== 'verified') s += Number(o.dpAmount) || 0;
           if (o.finalStatus !== 'verified') s += Number(o.finalAmount) || 0;
           return sum + s;
         }, 0);
+
         const mdrEst = Math.round(verifiedRevenue * ((Number(state.settings.mdrPercent) || 0) / 100));
         const pendingVerify = nonCancelledOrders.filter(o => o.dpStatus === 'pending_verify' || o.finalStatus === 'pending_verify').length;
+        const actionRequiredOrders = getActionRequiredOrders();
 
-        return { totalOrders, ongoingCount, verifiedRevenue, outstanding, mdrEst, pendingVerify };
+        const inProgressCount = state.orders.filter(o => o.stage === 'Dikerjakan' || o.stage === 'Preview PDF (Watermark)').length;
+        const inQueueCount = state.orders.filter(o => o.stage === 'Antre / Menunggu DP').length;
+        const revisionCount = state.orders.filter(o => o.stage === 'Revisi Minor / Menunggu Pelunasan').length;
+
+        const serviceGroupCounts = {};
+        SERVICE_SHORTCUTS.forEach(sg => {
+          serviceGroupCounts[sg.key] = state.orders.filter(o => sg.serviceKeys.includes(resolveServiceKey(o))).length;
+        });
+
+        return {
+          totalOrders,
+          ongoingCount,
+          verifiedRevenue,
+          outstanding,
+          mdrEst,
+          pendingVerify,
+          actionRequiredCount: actionRequiredOrders.length,
+          actionRequiredOrders,
+          inProgressCount,
+          inQueueCount,
+          revisionCount,
+          serviceGroupCounts
+        };
       }
 
       function getStageCounts() {
@@ -2308,7 +1887,55 @@
         return counts;
       }
 
+      function getFilteredOrders() {
+        const q = ui.search.trim().toLowerCase();
+        const activeServiceShortcut = SERVICE_SHORTCUTS.find(sg => sg.key === ui.filterServiceGroup) || null;
+
+        const filtered = state.orders.filter(o => {
+          if (ui.filterActionOnly) {
+            const needsAction = o.stage !== 'Dibatalkan' && (o.dpStatus !== 'verified' || o.finalStatus !== 'verified');
+            if (!needsAction) return false;
+          }
+
+          if (ui.filterStage === 'IN_PROGRESS') {
+            if (o.stage !== 'Dikerjakan' && o.stage !== 'Preview PDF (Watermark)') return false;
+          } else if (ui.filterStage !== 'ALL') {
+            if (o.stage !== ui.filterStage) return false;
+          }
+
+          if (activeServiceShortcut) {
+            if (!activeServiceShortcut.serviceKeys.includes(resolveServiceKey(o))) return false;
+          }
+
+          if (q) {
+            const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        });
+
+        if (ui.filterActionOnly && ui.sortBy === 'newest') {
+          filtered.sort((a, b) => {
+            const prioA = (a.dpStatus === 'pending_verify' || a.finalStatus === 'pending_verify') ? 0 : 1;
+            const prioB = (b.dpStatus === 'pending_verify' || b.finalStatus === 'pending_verify') ? 0 : 1;
+            if (prioA !== prioB) return prioA - prioB;
+            return 0;
+          });
+        } else if (ui.sortBy === 'deadline') {
+          filtered.sort((a, b) => {
+            const doneA = (a.stage === 'Selesai & File Terkirim' || a.stage === 'Dibatalkan') ? 1 : 0;
+            const doneB = (b.stage === 'Selesai & File Terkirim' || b.stage === 'Dibatalkan') ? 1 : 0;
+            if (doneA !== doneB) return doneA - doneB;
+            return getDeadlineMeta(a.deadline).ts - getDeadlineMeta(b.deadline).ts;
+          });
+        }
+
+        return filtered;
+      }
+
+      // ==========================================================
       // SUPABASE DATA HELPERS
+      // ==========================================================
       async function loadAllData(silent = false) {
         if (!sb || !isAdminUser(ui.user)) return;
         ui.loadingData = true;
@@ -2337,7 +1964,6 @@
             ? ordersRes.data.map(mapOrder).filter(Boolean)
             : [];
 
-          // Efek 1: Picu count-up KPI saat data berhasil dimuat ulang
           shouldAnimateKpi = true;
         } catch (err) {
           console.error('Gagal memuat data Supabase:', err);
@@ -2356,19 +1982,21 @@
         if (error) throw error;
       }
 
+      // ==========================================================
+      // RENDER: LOADING & LOGIN
+      // ==========================================================
       function renderLoadingScreen() {
         return `
           <div class="min-h-screen flex items-center justify-center p-4">
-            <div class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 px-8 py-7 text-center space-y-3 shadow-sm">
-              <div class="w-7 h-7 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
-              <div class="text-xs font-bold text-slate-600 dark:text-slate-300">Memeriksa sesi admin...</div>
+            <div class="bento-card px-8 py-7 text-center space-y-3">
+              <div class="w-7 h-7 mx-auto rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+              <div class="text-xs font-bold text-slate-300">Memeriksa sesi admin ZeroRev...</div>
             </div>
           </div>
         `;
       }
 
       function renderLogin() {
-        const isDark = ui.theme === 'dark';
         const lock = getLockoutState();
         const remMs = getRemainingLockMs();
         const isLocked = remMs > 0;
@@ -2376,238 +2004,600 @@
         const attemptsLeft = Math.max(0, MAX_LOGIN_ATTEMPTS - lock.attempts);
 
         return `
-          <div class="min-h-screen flex items-center justify-center p-4 relative">
-            <button type="button" onclick="admin.toggleTheme()" class="fixed top-4 right-4 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 shadow-sm">
-              ${isDark ? '☀️ Terang' : '🌙 Gelap'}
-            </button>
-            <div class="w-full max-w-sm bento-card bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-7 shadow-xl space-y-5 fade-in">
-              <div class="text-center space-y-2">
-                <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-md shadow-indigo-600/20">
+          <div class="min-h-screen flex items-center justify-center p-4">
+            <div class="w-full max-w-sm bento-card p-7 space-y-5 fade-in">
+              <div class="text-center space-y-2.5">
+                <div class="w-12 h-12 mx-auto rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg shadow-indigo-600/30 ring-1 ring-white/15">
                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                     <path d="m9 12 2 2 4-4"/>
                   </svg>
                 </div>
-                <h1 class="text-xl font-extrabold text-slate-900 dark:text-white">Admin Panel ${esc(state.settings.studioName || 'ZeroRev')}</h1>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Masuk dengan akun admin Supabase untuk mengelola pesanan, tarif, dan QRIS.</p>
+                <div>
+                  <h1 class="text-xl font-extrabold text-slate-50">${esc(state.settings.studioName || 'ZeroRev')} Workspace</h1>
+                  <p class="text-xs text-slate-400 mt-1">Masuk dengan akun admin Supabase untuk mengelola pesanan, tarif, dan QRIS.</p>
+                </div>
               </div>
 
               ${isLocked ? `
-                <div class="p-3.5 rounded-2xl bg-rose-50 dark:bg-rose-950/50 border border-rose-200 dark:border-rose-800 text-center space-y-1">
-                  <div class="text-xs font-extrabold text-rose-700 dark:text-rose-300">Login Dikunci Sementara</div>
-                  <p class="text-[11px] text-rose-600 dark:text-rose-400">Terlalu banyak percobaan gagal (${MAX_LOGIN_ATTEMPTS}×). Silakan tunggu:</p>
-                  <div id="lockout-countdown" class="text-xl font-extrabold text-rose-700 dark:text-rose-300 tabular-nums">${countdownText}</div>
+                <div class="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-center space-y-1">
+                  <div class="text-xs font-extrabold text-rose-300">Login Dikunci Sementara</div>
+                  <p class="text-[11px] text-rose-300/80">Terlalu banyak percobaan gagal (${MAX_LOGIN_ATTEMPTS}×). Silakan tunggu:</p>
+                  <div id="lockout-countdown" class="text-xl font-extrabold text-rose-300 tabular-nums">${countdownText}</div>
                 </div>
               ` : (lock.attempts > 0 ? `
-                <div class="px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] font-bold text-amber-700 dark:text-amber-300 text-center">
+                <div class="px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-[11px] font-bold text-amber-300 text-center">
                   Percobaan gagal: ${lock.attempts}/${MAX_LOGIN_ATTEMPTS} (sisa ${attemptsLeft} kesempatan sebelum terkunci 15 menit).
                 </div>
               ` : '')}
 
               <form onsubmit="admin.login(event)" class="space-y-3.5">
                 <div>
-                  <label for="admin-email-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Email Admin</label>
-                  <input id="admin-email-input" name="email" type="email" required autocomplete="username" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan email admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed" />
+                  <label for="admin-email-input" class="block text-xs font-bold text-slate-300 mb-1.5">Email Admin</label>
+                  <input id="admin-email-input" name="email" type="email" required autocomplete="username" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan email admin" class="zr-input w-full px-4 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed" />
                 </div>
                 <div>
-                  <label for="admin-password-input" class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Kata Sandi</label>
-                  <input id="admin-password-input" name="password" type="password" required autocomplete="current-password" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan kata sandi admin" class="w-full px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed" />
+                  <label for="admin-password-input" class="block text-xs font-bold text-slate-300 mb-1.5">Kata Sandi</label>
+                  <input id="admin-password-input" name="password" type="password" required autocomplete="current-password" ${isLocked || ui.loginBusy ? 'disabled' : ''} placeholder="Masukkan kata sandi admin" class="zr-input w-full px-4 py-2.5 rounded-xl text-sm font-semibold disabled:opacity-50 disabled:cursor-not-allowed" />
                 </div>
-                <button id="login-submit-btn" type="submit" ${ui.loginBusy || isLocked ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition tabular-nums disabled:opacity-60 disabled:cursor-not-allowed">
-                  ${isLocked ? `Terkunci (${countdownText})` : (ui.loginBusy ? 'Memverifikasi...' : 'Masuk Dashboard')}
+                <button id="login-submit-btn" type="submit" ${ui.loginBusy || isLocked ? 'disabled' : ''} class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold transition shadow-lg shadow-indigo-600/25 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed">
+                  ${isLocked ? `Terkunci (${countdownText})` : (ui.loginBusy ? 'Memverifikasi...' : 'Masuk Ops Workspace')}
                 </button>
               </form>
-              <div class="text-center">
-                <a href="index.html" class="text-xs font-bold text-indigo-600 dark:text-indigo-400 hover:underline">← Kembali ke Halaman Pelanggan</a>
+              <div class="text-center pt-1">
+                <a href="index.html" class="text-xs font-bold text-indigo-400 hover:text-indigo-300 hover:underline">← Kembali ke Halaman Pelanggan</a>
               </div>
             </div>
           </div>
         `;
       }
 
-      function renderHomeTab(m, animateKpiNow) {
-        const isInitialLoading = ui.loadingData && !state.orders.length;
-        const showShortcutBanner = !isInitialLoading && (m.pendingVerify > 0 || m.ongoingCount > 0);
-        const hasPendingVerify = m.pendingVerify > 0;
-        const startFromZero = animateKpiNow && !prefersReducedMotion();
+      // ==========================================================
+      // RENDER: SIDEBAR NAVIGASI SAMPING
+      // ==========================================================
+      function renderSidebar(m) {
+        const isOverview = ui.tab === 'overview';
+        const isAllOrders = ui.tab === 'orders' && !ui.filterActionOnly && ui.filterServiceGroup === 'ALL' && ui.filterStage === 'ALL';
+        const isActionRequired = ui.tab === 'orders' && ui.filterActionOnly;
+        const isRates = ui.tab === 'rates';
+        const isQris = ui.tab === 'qris';
 
-        let shortcutTitle = '';
-        let shortcutDesc = '';
-        if (m.ongoingCount > 0 && hasPendingVerify) {
-          shortcutTitle = `Ada ${m.ongoingCount} pesanan aktif (${m.pendingVerify} perlu verifikasi bayar)`;
-          shortcutDesc = 'Segera cek bukti pembayaran dan perbarui progres pengerjaan pelanggan.';
-        } else if (hasPendingVerify) {
-          shortcutTitle = `Ada ${m.pendingVerify} pesanan perlu verifikasi bayar`;
-          shortcutDesc = 'Segera konfirmasi bukti pembayaran DP atau pelunasan yang masuk.';
-        } else if (m.ongoingCount > 0) {
-          shortcutTitle = `Ada ${m.ongoingCount} pesanan aktif`;
-          shortcutDesc = 'Pantau deadline, revisi minor, dan progres pengerjaan di tab Pesanan.';
-        }
+        const isLiveInProgress = ui.tab === 'orders' && ui.filterStage === 'IN_PROGRESS' && !ui.filterActionOnly;
+        const isLiveQueue = ui.tab === 'orders' && ui.filterStage === 'Antre / Menunggu DP' && !ui.filterActionOnly;
+        const isLiveRevision = ui.tab === 'orders' && ui.filterStage === 'Revisi Minor / Menunggu Pelunasan' && !ui.filterActionOnly;
+
+        const actionBadgeCount = m.pendingVerify > 0 ? m.pendingVerify : m.actionRequiredCount;
+        const actionBadgeUrgent = m.pendingVerify > 0;
 
         return `
-          <div class="bento-dashboard space-y-6 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
-            <div class="bento-kpi-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div class="bento-card bento-kpi bento-kpi--blue bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Total Pesanan</div>
-                <div class="kpi-counter text-2xl font-extrabold text-slate-900 dark:text-white mt-1 tabular-nums" data-kpi-target="${m.totalOrders}" data-kpi-format="int">${startFromZero ? '0' : m.totalOrders}</div>
-              </div>
-              <div class="bento-card bento-kpi bento-kpi--amber bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Perlu Verifikasi Bayar</div>
-                <div class="kpi-counter text-2xl font-extrabold text-amber-600 dark:text-amber-400 mt-1 tabular-nums" data-kpi-target="${m.pendingVerify}" data-kpi-format="int">${startFromZero ? '0' : m.pendingVerify}</div>
-              </div>
-              <div class="bento-card bento-kpi bento-kpi--emerald bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Pemasukan Terverifikasi</div>
-                <div class="kpi-counter text-2xl font-extrabold text-teal-600 dark:text-teal-400 mt-1 tabular-nums" data-kpi-target="${m.verifiedRevenue}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.verifiedRevenue)}</div>
-                <div class="bento-kpi-meta text-[11px] text-slate-400 mt-0.5 tabular-nums">Est. MDR (${Number(state.settings.mdrPercent) || 0}%): ${formatRp(m.mdrEst)}</div>
-              </div>
-              <div class="bento-card bento-kpi bento-kpi--rose bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm">
-                <div class="bento-kpi-label text-xs font-bold text-slate-500 dark:text-slate-400">Piutang Aktif</div>
-                <div class="kpi-counter text-2xl font-extrabold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums" data-kpi-target="${m.outstanding}" data-kpi-format="rp">${startFromZero ? 'Rp 0' : formatRp(m.outstanding)}</div>
-              </div>
-            </div>
+          <div id="zr-sidebar-backdrop" onclick="admin.closeSidebar()" class="fixed inset-0 z-40 bg-slate-950/75 backdrop-blur-sm transition-opacity duration-200 lg:hidden ${ui.sidebarOpen ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'}"></div>
 
-            ${renderStatsSection()}
-
-            ${showShortcutBanner ? `
-              <div class="bento-shortcut flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border shadow-sm ${
-                hasPendingVerify
-                  ? 'bg-amber-50/90 dark:bg-amber-950/35 border-amber-200 dark:border-amber-800/80'
-                  : 'bg-indigo-50/80 dark:bg-indigo-950/35 border-indigo-200 dark:border-indigo-800/80'
-              }">
-                <div class="space-y-0.5 min-w-0">
-                  <div class="text-sm sm:text-base font-extrabold ${
-                    hasPendingVerify
-                      ? 'text-amber-900 dark:text-amber-200'
-                      : 'text-indigo-900 dark:text-indigo-200'
-                  }">${esc(shortcutTitle)}</div>
-                  <p class="text-xs ${
-                    hasPendingVerify
-                      ? 'text-amber-800/80 dark:text-amber-300/80'
-                      : 'text-indigo-800/80 dark:text-indigo-300/80'
-                  }">${esc(shortcutDesc)}</p>
+          <aside id="zr-sidebar-drawer" class="zr-sidebar fixed inset-y-0 left-0 z-50 w-[264px] flex flex-col transition-transform duration-200 ease-out lg:sticky lg:top-0 lg:h-screen lg:translate-x-0 shrink-0 ${ui.sidebarOpen ? 'translate-x-0' : '-translate-x-full'}">
+            <!-- Header Workspace -->
+            <div class="h-16 px-4 flex items-center justify-between gap-2 border-b border-white/[0.08] shrink-0">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-indigo-700 text-white flex items-center justify-center shrink-0 shadow-md shadow-indigo-600/30 ring-1 ring-white/15">
+                  <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                  </svg>
                 </div>
-                <button type="button" onclick="admin.setTab('orders')" class="shrink-0 w-full sm:w-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-extrabold text-white transition shadow-sm ${
-                  hasPendingVerify
-                    ? 'bg-amber-600 hover:bg-amber-700'
-                    : 'bg-indigo-600 hover:bg-indigo-700'
-                }">Kelola di Tab Pesanan →</button>
+                <div class="leading-tight min-w-0">
+                  <div class="font-extrabold text-sm text-slate-50 truncate">${esc(state.settings.studioName || 'ZeroRev')}</div>
+                  <div class="text-[11px] font-semibold text-slate-400 flex items-center gap-1.5">
+                    <span>Ops Workspace</span>
+                    <span class="pulse-dot pulse-dot--sm" title="Supabase Live" aria-hidden="true"></span>
+                  </div>
+                </div>
               </div>
-            ` : ''}
-          </div>
-        `;
-      }
+              <div class="flex items-center gap-1 shrink-0">
+                <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} title="Muat ulang data Supabase" class="w-8 h-8 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition disabled:opacity-50">
+                  <svg class="w-4 h-4 ${ui.loadingData ? 'animate-spin' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+                    <path d="M21 3v5h-5"/>
+                  </svg>
+                </button>
+                <button type="button" onclick="admin.closeSidebar()" aria-label="Tutup menu" class="lg:hidden w-8 h-8 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.08] text-slate-300 hover:text-white flex items-center justify-center transition">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 6 6 18"/><path d="m6 6 12 12"/>
+                  </svg>
+                </button>
+              </div>
+            </div>
 
-      function renderDashboard(animateKpiNow) {
-        const isDark = ui.theme === 'dark';
-        const metrics = getDashboardMetrics();
+            <!-- Scrollable Nav Sections -->
+            <div class="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+              <!-- Bagian 1: WORKSPACE -->
+              <div class="space-y-1">
+                <div class="px-2.5 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Workspace</div>
 
-        const tabs = [
-          { key: 'home', label: 'Beranda' },
-          { key: 'orders', label: 'Pesanan', badge: metrics.ongoingCount },
-          { key: 'rates', label: 'Tarif Layanan' },
-          { key: 'qris', label: 'Pengaturan QRIS & WA' }
-        ];
-
-        return `
-          <header class="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-800">
-            <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-              <div class="h-16 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                      <path d="m9 12 2 2 4-4"/>
+                <button type="button" onclick="admin.setTab('overview')" class="sidebar-item ${isOverview ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="sidebar-icon w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/>
                     </svg>
-                  </div>
-                  <div class="leading-tight min-w-0">
-                    <div class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white truncate">Admin — ${esc(state.settings.studioName || 'ZeroRev')}</div>
-                    <div class="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1.5 min-w-0">
-                      <span class="truncate">${esc(ui.user?.email || ADMIN_EMAIL)}</span>
-                      <span class="shrink-0 opacity-60">•</span>
-                      <span class="inline-flex items-center gap-1.5 shrink-0 font-semibold text-emerald-700 dark:text-emerald-400">
-                        <span class="pulse-dot" aria-hidden="true"></span>
-                        <span>Supabase Live</span>
-                      </span>
-                    </div>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <a href="index.html" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 transition">Portal Klien</a>
-                  <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} title="Muat ulang data dari Supabase" class="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition disabled:opacity-50">${ui.loadingData ? 'Memuat...' : 'Muat Ulang'}</button>
-                  <button type="button" onclick="admin.toggleTheme()" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold transition">${isDark ? '☀️' : '🌙'}</button>
-                  <button type="button" onclick="admin.logout()" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">Keluar</button>
-                </div>
+                    <span class="truncate">Overview</span>
+                  </span>
+                </button>
+
+                <button type="button" onclick="admin.setTab('orders')" class="sidebar-item ${isAllOrders ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="sidebar-icon w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="6" height="4" x="9" y="3" rx="1"/><path d="M9 12h6"/><path d="M9 16h6"/>
+                    </svg>
+                    <span class="truncate">All Orders</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${isAllOrders ? 'bg-indigo-500/30 text-indigo-200' : 'bg-white/[0.06] text-slate-300'}">${m.totalOrders}</span>
+                </button>
+
+                <button type="button" onclick="admin.openActionRequired()" class="sidebar-item ${isActionRequired ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="sidebar-icon w-4 h-4 shrink-0 ${actionBadgeUrgent ? 'text-amber-400' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" x2="12" y1="9" y2="13"/><line x1="12" x2="12.01" y1="17" y2="17"/>
+                    </svg>
+                    <span class="truncate">Action Required</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums ${
+                    actionBadgeUrgent
+                      ? 'bg-rose-500 text-white shadow-sm shadow-rose-500/40'
+                      : (actionBadgeCount > 0
+                        ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+                        : 'bg-white/[0.06] text-slate-400')
+                  }">${actionBadgeCount}</span>
+                </button>
+
+                <button type="button" onclick="admin.setTab('rates')" class="sidebar-item ${isRates ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="sidebar-icon w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+                    </svg>
+                    <span class="truncate">Service Rates</span>
+                  </span>
+                </button>
+
+                <button type="button" onclick="admin.setTab('qris')" class="sidebar-item ${isQris ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <svg class="sidebar-icon w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <rect width="5" height="5" x="3" y="3" rx="1"/><rect width="5" height="5" x="16" y="3" rx="1"/><rect width="5" height="5" x="3" y="16" rx="1"/><path d="M21 16h-3a2 2 0 0 0-2 2v3"/><path d="M21 21v.01"/><path d="M12 7v3a2 2 0 0 1-2 2H7"/><path d="M3 12h.01"/><path d="M12 3h.01"/><path d="M12 16v.01"/><path d="M16 12h1"/><path d="M21 12v.01"/><path d="M12 21v-1"/>
+                    </svg>
+                    <span class="truncate">Payment &amp; WA</span>
+                  </span>
+                </button>
               </div>
-              <nav id="admin-nav-tabs" aria-label="Menu Admin" class="relative flex items-center gap-1.5 overflow-x-auto pb-2.5 pt-0.5 no-scrollbar">
-                <span id="nav-tab-indicator" class="nav-tab-indicator" aria-hidden="true"></span>
-                ${tabs.map(t => {
-                  const isActive = ui.tab === t.key;
-                  const hasBadge = typeof t.badge === 'number';
+
+              <!-- Bagian 2: LIVE STATUS -->
+              <div class="space-y-1">
+                <div class="px-2.5 mb-2 flex items-center justify-between">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Live Status</span>
+                  <span class="text-[10px] font-bold text-emerald-400/90">Real-Time</span>
+                </div>
+
+                <button type="button" onclick="admin.openLiveStatus('IN_PROGRESS')" class="sidebar-item ${isLiveInProgress ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="pulse-dot" aria-hidden="true"></span>
+                    <span class="truncate">In Progress</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums bg-emerald-500/15 text-emerald-300 border border-emerald-500/25">${m.inProgressCount}</span>
+                </button>
+
+                <button type="button" onclick="admin.openLiveStatus('Antre / Menunggu DP')" class="sidebar-item ${isLiveQueue ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(251,191,36,0.6)] shrink-0" aria-hidden="true"></span>
+                    <span class="truncate">In Queue / DP</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums bg-amber-500/15 text-amber-300 border border-amber-500/25">${m.inQueueCount}</span>
+                </button>
+
+                <button type="button" onclick="admin.openLiveStatus('Revisi Minor / Menunggu Pelunasan')" class="sidebar-item ${isLiveRevision ? 'is-active' : ''}">
+                  <span class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-2 h-2 rounded-full bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.6)] shrink-0" aria-hidden="true"></span>
+                    <span class="truncate">Revision / Urgent</span>
+                  </span>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-extrabold tabular-nums bg-rose-500/15 text-rose-300 border border-rose-500/25">${m.revisionCount}</span>
+                </button>
+              </div>
+
+              <!-- Bagian 3: SERVICES -->
+              <div class="space-y-1">
+                <div class="px-2.5 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-500">Services</div>
+                ${SERVICE_SHORTCUTS.map(sg => {
+                  const active = ui.tab === 'orders' && ui.filterServiceGroup === sg.key;
+                  const count = m.serviceGroupCounts[sg.key] || 0;
                   return `
-                    <button type="button" data-tab="${t.key}" data-active="${isActive ? 'true' : 'false'}" onclick="admin.setTab('${t.key}')" class="nav-tab-btn whitespace-nowrap inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold ${
-                      isActive
-                        ? 'text-white'
-                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white'
-                    }">
-                      <span>${t.label}</span>
-                      ${hasBadge ? `
-                        <span class="nav-tab-badge inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full text-[11px] font-extrabold tabular-nums ${
-                          isActive
-                            ? 'bg-white/20 text-white'
-                            : (t.badge > 0
-                              ? 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'
-                              : 'bg-slate-200/80 dark:bg-slate-700/70 text-slate-600 dark:text-slate-300')
-                        }">${t.badge}</span>
-                      ` : ''}
+                    <button type="button" onclick="admin.openServiceCategory('${sg.key}')" class="sidebar-item ${active ? 'is-active' : ''}">
+                      <span class="flex items-center gap-2.5 min-w-0">
+                        <span class="w-2 h-2 rounded-sm shrink-0" style="background-color:${sg.color}"></span>
+                        <span class="truncate">${esc(sg.label)}</span>
+                      </span>
+                      <span class="text-[11px] font-bold tabular-nums text-slate-500">${count}</span>
                     </button>
                   `;
                 }).join('')}
-              </nav>
+              </div>
             </div>
-          </header>
 
-          <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 pb-16 space-y-6">
-            ${ui.tab === 'home' ? renderHomeTab(metrics, animateKpiNow) : ui.tab === 'orders' ? renderOrdersTab() : ui.tab === 'rates' ? renderRatesTab() : renderQrisTab()}
-          </main>
+            <!-- Footer Sidebar -->
+            <div class="p-3 border-t border-white/[0.08] space-y-2 shrink-0 bg-[#0a0f1d]/80">
+              <a href="index.html" class="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-slate-400 hover:text-slate-100 hover:bg-white/[0.04] transition">
+                <span>Portal Pelanggan</span>
+                <span class="text-[11px] opacity-70">↗</span>
+              </a>
+              <div class="p-2.5 rounded-xl bg-white/[0.03] border border-white/[0.07] flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <div class="w-8 h-8 rounded-lg bg-indigo-500/20 border border-indigo-500/30 text-indigo-300 flex items-center justify-center text-xs font-extrabold shrink-0">
+                    ${esc((ui.user?.email || ADMIN_EMAIL).slice(0, 2).toUpperCase())}
+                  </div>
+                  <div class="min-w-0 leading-tight">
+                    <div class="text-[11px] font-bold text-slate-200 truncate" title="${esc(ui.user?.email || ADMIN_EMAIL)}">${esc(ui.user?.email || ADMIN_EMAIL)}</div>
+                    <div class="text-[10px] text-slate-500 font-semibold">Admin Verified</div>
+                  </div>
+                </div>
+                <button type="button" onclick="admin.logout()" title="Keluar dari Admin Panel" class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-extrabold transition shrink-0">
+                  Logout
+                </button>
+              </div>
+            </div>
+          </aside>
         `;
       }
 
-      function renderOrdersListHtml() {
+      // ==========================================================
+      // RENDER: HALAMAN UTAMA (OVERVIEW — 3 ZONA BENTO GRID)
+      // ==========================================================
+      function renderRecentOrdersRowsHtml() {
+        let list = state.orders.slice();
+        if (ui.recentFilter === 'active') {
+          list = list.filter(o => o.stage !== 'Selesai & File Terkirim' && o.stage !== 'Dibatalkan');
+        } else if (ui.recentFilter === 'done') {
+          list = list.filter(o => o.stage === 'Selesai & File Terkirim');
+        }
+        const top5 = list.slice(0, 5);
+
         if (ui.loadingData && !state.orders.length) {
           return `
-            <div class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-8 text-center space-y-2">
-              <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-600 border-t-transparent animate-spin"></div>
-              <div class="text-xs font-bold text-slate-500">Memuat daftar pesanan dari Supabase...</div>
+            <div class="py-10 text-center space-y-2">
+              <div class="w-5 h-5 mx-auto rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+              <div class="text-xs text-slate-400 font-semibold">Memuat pesanan terbaru...</div>
             </div>
           `;
         }
 
-        const q = ui.search.trim().toLowerCase();
-        const filtered = state.orders.filter(o => {
-          const matchStage = ui.filterStage === 'ALL' || o.stage === ui.filterStage;
-          const hay = `${o.id} ${o.clientName} ${o.clientWa} ${o.title} ${o.serviceName} ${o.campusInfo || ''}`.toLowerCase();
-          return matchStage && (!q || hay.includes(q));
-        });
-
-        if (ui.sortBy === 'deadline') {
-          filtered.sort((a, b) => {
-            const doneA = (a.stage === 'Selesai & File Terkirim' || a.stage === 'Dibatalkan') ? 1 : 0;
-            const doneB = (b.stage === 'Selesai & File Terkirim' || b.stage === 'Dibatalkan') ? 1 : 0;
-            if (doneA !== doneB) return doneA - doneB;
-            return getDeadlineMeta(a.deadline).ts - getDeadlineMeta(b.deadline).ts;
-          });
+        if (!top5.length) {
+          const msg = ui.recentFilter === 'active'
+            ? 'Tidak ada pesanan aktif saat ini.'
+            : ui.recentFilter === 'done'
+              ? 'Belum ada pesanan berstatus selesai.'
+              : 'Belum ada pesanan di database Supabase.';
+          return `
+            <div class="py-10 text-center text-xs text-slate-500 font-semibold">
+              ${msg}
+            </div>
+          `;
         }
+
+        return `
+          <div class="divide-y divide-white/[0.06]">
+            ${top5.map(o => `
+              <button
+                type="button"
+                onclick="admin.openOrderDetail('${esc(o.id)}')"
+                class="w-full text-left py-3 px-2.5 -mx-2.5 rounded-xl hover:bg-white/[0.04] transition flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 group"
+              >
+                <div class="flex items-start sm:items-center gap-3 min-w-0">
+                  <span class="px-2 py-1 rounded-lg bg-indigo-500/12 border border-indigo-500/25 text-[11px] font-extrabold text-indigo-300 tabular-nums shrink-0">
+                    ${esc(o.id)}
+                  </span>
+                  <div class="min-w-0">
+                    <div class="text-xs sm:text-sm font-bold text-slate-100 truncate group-hover:text-indigo-300 transition">
+                      ${esc(o.clientName || 'Tanpa Nama')}
+                      <span class="font-medium text-slate-500 mx-1">•</span>
+                      <span class="font-semibold text-slate-400">${esc(o.serviceName || '-')}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-500 truncate mt-0.5">${esc(o.title)}</div>
+                  </div>
+                </div>
+                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0 pl-0 sm:pl-2">
+                  <span class="text-xs sm:text-sm font-extrabold text-slate-100 tabular-nums">${formatRp(o.total)}</span>
+                  ${renderStageBadge(o.stage)}
+                </div>
+              </button>
+            `).join('')}
+          </div>
+        `;
+      }
+
+      function renderActionRequiredCardHtml(m) {
+        const top3 = m.actionRequiredOrders.slice(0, 3);
+
+        if (ui.loadingData && !state.orders.length) {
+          return `
+            <div class="py-10 text-center space-y-2">
+              <div class="w-5 h-5 mx-auto rounded-full border-2 border-amber-500 border-t-transparent animate-spin"></div>
+              <div class="text-xs text-slate-400 font-semibold">Memeriksa tagihan tertunda...</div>
+            </div>
+          `;
+        }
+
+        if (!top3.length) {
+          return `
+            <div class="py-9 px-4 text-center rounded-xl bg-emerald-500/5 border border-emerald-500/20 space-y-1.5">
+              <div class="text-xs font-extrabold text-emerald-300">Semua Pembayaran Terverifikasi</div>
+              <p class="text-[11px] text-slate-400">Tidak ada tagihan DP atau pelunasan yang menunggu tindakan.</p>
+            </div>
+          `;
+        }
+
+        return `
+          <div class="space-y-3">
+            ${top3.map(o => {
+              const needsDp = o.dpStatus !== 'verified';
+              const payType = needsDp ? 'dp' : 'final';
+              const isPendingVerify = needsDp ? (o.dpStatus === 'pending_verify') : (o.finalStatus === 'pending_verify');
+              const billAmount = needsDp ? o.dpAmount : o.finalAmount;
+              const billTag = needsDp
+                ? (isPendingVerify ? 'Cek Bukti DP' : 'Menunggu DP')
+                : (isPendingVerify ? 'Cek Pelunasan' : 'Menunggu Lunas');
+              const verifyBtnLabel = needsDp ? 'Verifikasi DP' : 'Verifikasi Lunas';
+              const isBusy = ui.busyOrderId === o.id;
+
+              return `
+                <div class="p-3.5 rounded-xl bg-[#0b1120]/80 border ${isPendingVerify ? 'border-amber-500/35' : 'border-white/[0.08]'} space-y-2.5 ${isBusy ? 'opacity-60 pointer-events-none' : ''}">
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-1.5 mb-0.5">
+                        <span class="text-[10px] font-extrabold px-2 py-0.5 rounded-full ${
+                          isPendingVerify
+                            ? 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+                            : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                        }">${billTag}</span>
+                        <span class="text-[10px] font-bold text-slate-500 tabular-nums">${esc(o.id)}</span>
+                      </div>
+                      <div class="text-xs font-extrabold text-slate-100 truncate" title="${esc(o.title)}">${esc(o.title)}</div>
+                      <div class="text-[11px] text-slate-400 truncate">${esc(o.clientName)}</div>
+                    </div>
+                    <div class="text-right shrink-0">
+                      <div class="text-xs sm:text-sm font-extrabold text-slate-50 tabular-nums">${formatRp(billAmount)}</div>
+                      <div class="text-[10px] text-slate-500">${needsDp ? 'DP 50%' : 'Sisa 50%'}</div>
+                    </div>
+                  </div>
+                  <div class="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onclick="admin.quickVerifyPayment('${esc(o.id)}', '${payType}')"
+                      class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-extrabold transition shadow-sm shadow-emerald-600/20"
+                    >${verifyBtnLabel}</button>
+                    <button
+                      type="button"
+                      onclick="admin.openOrderDetail('${esc(o.id)}')"
+                      class="px-2.5 py-1.5 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/[0.09] text-slate-200 text-[11px] font-bold transition"
+                    >Buka Detail</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `;
+      }
+
+      function renderOverviewTab(m, animateKpiNow) {
+        const startFromZero = animateKpiNow && !prefersReducedMotion();
+        const revSeries = computeRevenueSeries(ui.revenuePeriod);
+
+        const chartSwitchers = [
+          { key: 'revenue', label: 'Pemasukan Keuangan' },
+          { key: 'service', label: 'Order per Layanan' },
+          { key: 'status', label: 'Status Pengerjaan' }
+        ];
+
+        const recentFilters = [
+          { key: 'all', label: 'Semua' },
+          { key: 'active', label: 'Aktif' },
+          { key: 'done', label: 'Selesai' }
+        ];
+
+        return `
+          <div class="space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+            <!-- ZONA ATAS: KARTU OVERVIEW MENYATU (ANGKA KIRI + GRAFIK KANAN) -->
+            <section class="bento-card p-5 sm:p-6">
+              <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-stretch">
+                <!-- Sisi Kiri: Pemasukan Hero + 3 Ringkasan Angka Kecil -->
+                <div class="xl:col-span-4 flex flex-col justify-between gap-5 xl:pr-6 xl:border-r xl:border-white/[0.08]">
+                  <div class="space-y-2.5">
+                    <div class="inline-flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-wider text-slate-400">
+                      <span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.7)]"></span>
+                      <span>Total Pemasukan Terverifikasi</span>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                      <div
+                        class="kpi-counter text-3xl sm:text-4xl font-extrabold tracking-tight text-slate-50 tabular-nums leading-none"
+                        data-kpi-target="${m.verifiedRevenue}"
+                        data-kpi-format="rp"
+                      >${startFromZero ? 'Rp 0' : formatRp(m.verifiedRevenue)}</div>
+                      ${renderGrowthBadgeHtml(revSeries)}
+                    </div>
+                    <div class="text-xs text-slate-400 tabular-nums">
+                      Est. MDR (${Number(state.settings.mdrPercent) || 0}%): <span class="font-bold text-slate-300">${formatRp(m.mdrEst)}</span>
+                    </div>
+                  </div>
+
+                  <!-- 3 Ringkasan Angka Kecil -->
+                  <div class="grid grid-cols-1 sm:grid-cols-3 xl:grid-cols-1 gap-2.5">
+                    <button type="button" onclick="admin.setTab('orders')" class="bento-sub-stat p-3.5 text-left flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-[11px] font-bold text-slate-400">Total Pesanan</div>
+                        <div
+                          class="kpi-counter text-lg font-extrabold text-sky-300 tabular-nums mt-0.5"
+                          data-kpi-target="${m.totalOrders}"
+                          data-kpi-format="int"
+                        >${startFromZero ? '0' : m.totalOrders}</div>
+                      </div>
+                      <span class="w-8 h-8 rounded-lg bg-sky-500/12 border border-sky-500/25 text-sky-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect width="6" height="4" x="9" y="3" rx="1"/></svg>
+                      </span>
+                    </button>
+
+                    <button type="button" onclick="admin.openActionRequired()" class="bento-sub-stat p-3.5 text-left flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-[11px] font-bold text-slate-400">Perlu Verifikasi Bayar</div>
+                        <div
+                          class="kpi-counter text-lg font-extrabold text-amber-300 tabular-nums mt-0.5"
+                          data-kpi-target="${m.pendingVerify}"
+                          data-kpi-format="int"
+                        >${startFromZero ? '0' : m.pendingVerify}</div>
+                      </div>
+                      <span class="w-8 h-8 rounded-lg bg-amber-500/12 border border-amber-500/25 text-amber-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>
+                      </span>
+                    </button>
+
+                    <button type="button" onclick="admin.openActionRequired()" class="bento-sub-stat p-3.5 text-left flex items-center justify-between gap-2">
+                      <div>
+                        <div class="text-[11px] font-bold text-slate-400">Piutang Aktif</div>
+                        <div
+                          class="kpi-counter text-lg font-extrabold text-rose-300 tabular-nums mt-0.5"
+                          data-kpi-target="${m.outstanding}"
+                          data-kpi-format="rp"
+                        >${startFromZero ? 'Rp 0' : formatRp(m.outstanding)}</div>
+                      </div>
+                      <span class="w-8 h-8 rounded-lg bg-rose-500/12 border border-rose-500/25 text-rose-400 flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+
+                <!-- Sisi Kanan: Area Grafik Chart.js + Switcher -->
+                <div class="xl:col-span-8 flex flex-col justify-between gap-4 min-w-0">
+                  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <h2 class="text-sm sm:text-base font-extrabold text-slate-50">Analitik &amp; Visualisasi</h2>
+                      <p class="text-[11px] text-slate-400">Pilih tampilan grafik langsung tanpa berpindah halaman.</p>
+                    </div>
+                    <div id="overview-chart-switcher" class="zr-segment overflow-x-auto max-w-full no-scrollbar self-start sm:self-auto">
+                      ${chartSwitchers.map(sw => `
+                        <button
+                          type="button"
+                          data-chart="${sw.key}"
+                          data-active="${ui.activeChart === sw.key ? 'true' : 'false'}"
+                          onclick="admin.setOverviewChart('${sw.key}')"
+                          class="zr-segment-btn"
+                        >${sw.label}</button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div id="overview-chart-meta">${renderOverviewChartMetaHtml()}</div>
+
+                  <div class="relative h-60 sm:h-64 w-full">
+                    ${(ui.loadingData && !state.orders.length) ? `
+                      <div class="h-full flex flex-col items-center justify-center gap-2 rounded-xl bg-[#0b1120]/60 border border-white/[0.06]">
+                        <div class="w-6 h-6 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+                        <span class="text-xs font-semibold text-slate-400">Menyiapkan grafik Supabase...</span>
+                      </div>
+                    ` : `<canvas id="overview-chart-canvas"></canvas>`}
+                  </div>
+                  <div id="overview-chart-empty-legend" class="hidden flex-wrap items-center justify-center gap-x-3 gap-y-1.5"></div>
+                </div>
+              </div>
+            </section>
+
+            <!-- ZONA BAWAH: RECENT ORDERS (2/3) + ACTION REQUIRED (1/3) -->
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+              <!-- Zona Bawah Kiri (2/3): Recent Orders -->
+              <section class="lg:col-span-8 bento-card p-5 flex flex-col justify-between space-y-4">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div>
+                    <h2 class="text-sm sm:text-base font-extrabold text-slate-50">Recent Orders</h2>
+                    <p class="text-[11px] text-slate-400">5 pesanan terbaru. Klik baris untuk membuka detail lengkap.</p>
+                  </div>
+                  <div id="recent-orders-tabs" class="zr-segment self-start sm:self-auto">
+                    ${recentFilters.map(f => `
+                      <button
+                        type="button"
+                        data-recent="${f.key}"
+                        data-active="${ui.recentFilter === f.key ? 'true' : 'false'}"
+                        onclick="admin.setRecentFilter('${f.key}')"
+                        class="zr-segment-btn !py-1 !px-3 !text-[11px]"
+                      >${f.label}</button>
+                    `).join('')}
+                  </div>
+                </div>
+
+                <div id="recent-orders-body">${renderRecentOrdersRowsHtml()}</div>
+
+                <div class="pt-3 border-t border-white/[0.07] flex items-center justify-between gap-2">
+                  <span class="text-[11px] text-slate-500 tabular-nums">Total tercatat: ${m.totalOrders} pesanan</span>
+                  <button type="button" onclick="admin.setTab('orders')" class="inline-flex items-center gap-1 text-xs font-extrabold text-indigo-400 hover:text-indigo-300 transition">
+                    <span>Lihat Semua di All Orders →</span>
+                  </button>
+                </div>
+              </section>
+
+              <!-- Zona Bawah Kanan (1/3): Action Required (Maks 3 Item) -->
+              <section class="lg:col-span-4 bento-card p-5 space-y-4">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <div class="flex items-center gap-2">
+                      <h2 class="text-sm sm:text-base font-extrabold text-slate-50">Action Required</h2>
+                      ${m.actionRequiredCount > 0 ? `
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold tabular-nums ${
+                          m.pendingVerify > 0
+                            ? 'bg-rose-500 text-white'
+                            : 'bg-amber-500/20 text-amber-300 border border-amber-500/35'
+                        }">${m.actionRequiredCount}</span>
+                      ` : ''}
+                    </div>
+                    <p class="text-[11px] text-slate-400 mt-0.5">Maks. 3 tagihan DP / pelunasan teratas.</p>
+                  </div>
+                </div>
+
+                ${renderActionRequiredCardHtml(m)}
+
+                ${m.actionRequiredCount > 3 ? `
+                  <button type="button" onclick="admin.openActionRequired()" class="w-full py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.08] text-xs font-bold text-amber-300 transition">
+                    Lihat semua (${m.actionRequiredCount}) di All Orders →
+                  </button>
+                ` : ''}
+              </section>
+            </div>
+          </div>
+        `;
+      }
+
+      // ==========================================================
+      // RENDER: TAB ALL ORDERS (FITUR LENGKAP 100%)
+      // ==========================================================
+      function renderOrdersListHtml() {
+        if (ui.loadingData && !state.orders.length) {
+          return `
+            <div class="bento-card p-8 text-center space-y-2">
+              <div class="w-6 h-6 mx-auto rounded-full border-2 border-indigo-500 border-t-transparent animate-spin"></div>
+              <div class="text-xs font-bold text-slate-400">Memuat daftar pesanan dari Supabase...</div>
+            </div>
+          `;
+        }
+
+        const filtered = getFilteredOrders();
 
         if (!filtered.length) {
           let emptyText = 'Belum ada pesanan di database Supabase.';
-          if (q) {
+          if (ui.search.trim()) {
             emptyText = `Tidak ada pesanan cocok dengan "${esc(ui.search)}".`;
+          } else if (ui.filterActionOnly) {
+            emptyText = 'Tidak ada pesanan yang menunggu pembayaran atau verifikasi.';
+          } else if (ui.filterServiceGroup !== 'ALL') {
+            const sg = SERVICE_SHORTCUTS.find(x => x.key === ui.filterServiceGroup);
+            emptyText = `Belum ada pesanan pada kategori "${esc(sg?.label || ui.filterServiceGroup)}".`;
           } else if (ui.filterStage !== 'ALL') {
-            emptyText = `Tidak ada pesanan dengan status "${esc(ui.filterStage)}".`;
+            const label = ui.filterStage === 'IN_PROGRESS' ? 'In Progress (Dikerjakan / Preview PDF)' : ui.filterStage;
+            emptyText = `Tidak ada pesanan dengan status "${esc(label)}".`;
           }
           return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-8 text-center text-xs sm:text-sm text-slate-500">
-              ${emptyText}
+            <div class="rounded-2xl bg-[#0f172a]/70 border border-dashed border-white/[0.12] p-10 text-center space-y-3">
+              <div class="text-xs sm:text-sm text-slate-400 font-semibold">${emptyText}</div>
+              ${(ui.search || ui.filterActionOnly || ui.filterServiceGroup !== 'ALL' || ui.filterStage !== 'ALL') ? `
+                <button type="button" onclick="admin.clearOrderFilters()" class="px-3.5 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition">Reset Semua Filter</button>
+              ` : ''}
             </div>
           `;
         }
@@ -2626,48 +2616,48 @@
           const channelLabel = o.channel === 'bri' ? 'BRI QRIS' : 'DANA Bisnis';
 
           return `
-            <article class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm space-y-4 ${isBusy ? 'opacity-70 pointer-events-none' : ''}">
+            <article class="bento-card p-5 space-y-4 ${isBusy ? 'opacity-65 pointer-events-none' : ''}">
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2">
-                    <span class="font-extrabold text-sm text-indigo-600 dark:text-indigo-400 tabular-nums">${esc(o.id)}</span>
+                    <span class="font-extrabold text-sm text-indigo-400 tabular-nums">${esc(o.id)}</span>
                     ${renderStageBadge(o.stage)}
-                    <span class="text-xs font-bold text-slate-500">${esc(o.createdLabel || '')}</span>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${channelLabel}</span>
-                    ${express ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-100 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-700">EXPRESS</span>` : ''}
-                    ${(!isDoneOrCancel && dl.tag) ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800">${esc(dl.tag)}</span>` : ''}
+                    <span class="text-xs font-bold text-slate-400">${esc(o.createdLabel || '')}</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/[0.06] text-slate-300 border border-white/[0.07]">${channelLabel}</span>
+                    ${express ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-amber-500/20 text-amber-300 border border-amber-500/35">EXPRESS</span>` : ''}
+                    ${(!isDoneOrCancel && dl.tag) ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/30">${esc(dl.tag)}</span>` : ''}
                   </div>
-                  <h3 class="text-base font-extrabold text-slate-900 dark:text-white">${esc(o.title)}</h3>
-                  <div class="text-xs text-slate-500 dark:text-slate-400">
+                  <h3 class="text-base font-extrabold text-slate-50">${esc(o.title)}</h3>
+                  <div class="text-xs text-slate-400">
                     ${esc(o.clientName)} • ${esc(o.clientWa)} • ${esc(o.serviceName)} (${esc(o.qty)} ${esc(o.unitLabel)})${o.campusInfo ? ` • ${esc(o.campusInfo)}` : ''}
                   </div>
                 </div>
                 <div class="text-right shrink-0">
-                  <div class="text-lg font-extrabold text-slate-900 dark:text-white tabular-nums">${formatRp(o.total)}</div>
-                  <div class="text-[11px] text-slate-500 tabular-nums">DP: ${formatRp(o.dpAmount)} | Sisa: ${formatRp(o.finalAmount)}</div>
-                  <div class="text-[11px] font-bold mt-0.5 ${isDoneOrCancel ? 'text-slate-400' : dl.cls}">Deadline: ${esc(dl.text)}</div>
+                  <div class="text-lg font-extrabold text-slate-50 tabular-nums">${formatRp(o.total)}</div>
+                  <div class="text-[11px] text-slate-400 tabular-nums">DP: ${formatRp(o.dpAmount)} | Sisa: ${formatRp(o.finalAmount)}</div>
+                  <div class="text-[11px] font-bold mt-0.5 ${isDoneOrCancel ? 'text-slate-500' : dl.cls}">Deadline: ${esc(dl.text)}</div>
                 </div>
               </div>
 
-              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 text-xs">
-                <div><span class="text-slate-500 dark:text-slate-400 block">${o.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-900 dark:text-white">${esc(o.pptRatio || o.paperSize || '-')}</span></div>
-                <div><span class="text-slate-500 dark:text-slate-400 block">Add-on</span><span class="font-bold text-slate-900 dark:text-white">${esc(o.addonsSummary || 'Tidak ada')}</span></div>
-                <div><span class="text-slate-500 dark:text-slate-400 block">Patungan</span><span class="font-bold text-slate-900 dark:text-white">${Number(o.groupSplit) > 1 ? `${Number(o.groupSplit)} org (≈ ${formatRp(Math.ceil((Number(o.total) || 0) / Number(o.groupSplit)))})` : 'Sendiri'}</span></div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-3 rounded-xl bg-[#0b1120]/70 border border-white/[0.07] text-xs">
+                <div><span class="text-slate-400 block">${o.pptRatio ? 'Rasio Slide' : 'Ukuran Kertas'}</span><span class="font-bold text-slate-100">${esc(o.pptRatio || o.paperSize || '-')}</span></div>
+                <div><span class="text-slate-400 block">Add-on</span><span class="font-bold text-slate-100">${esc(o.addonsSummary || 'Tidak ada')}</span></div>
+                <div><span class="text-slate-400 block">Patungan</span><span class="font-bold text-slate-100">${Number(o.groupSplit) > 1 ? `${Number(o.groupSplit)} org (≈ ${formatRp(Math.ceil((Number(o.total) || 0) / Number(o.groupSplit)))})` : 'Sendiri'}</span></div>
                 <div>
-                  <span class="text-slate-500 dark:text-slate-400 block">Revisi Minor</span>
+                  <span class="text-slate-400 block">Revisi Minor</span>
                   <div class="flex items-center gap-1.5 mt-0.5">
-                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', -1)" class="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold">−</button>
-                    <span class="font-extrabold tabular-nums ${usedRev >= maxRev ? 'text-rose-600 dark:text-rose-400' : ''}">${usedRev}/${maxRev}</span>
-                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', 1)" class="w-6 h-6 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 font-bold">+</button>
+                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', -1)" class="w-6 h-6 rounded-md border border-white/[0.12] bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold">−</button>
+                    <span class="font-extrabold tabular-nums ${usedRev >= maxRev ? 'text-rose-400' : 'text-slate-100'}">${usedRev}/${maxRev}</span>
+                    <button type="button" onclick="admin.updateRevision('${esc(o.id)}', 1)" class="w-6 h-6 rounded-md border border-white/[0.12] bg-slate-900 hover:bg-slate-800 text-slate-200 font-bold">+</button>
                   </div>
                 </div>
               </div>
 
               ${(formatFiles.length || o.driveLink) ? `
-                <div class="p-3 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/70 space-y-2 text-xs">
+                <div class="p-3 rounded-xl bg-indigo-500/[0.07] border border-indigo-500/20 space-y-2 text-xs">
                   ${formatFiles.length ? `
                     <div class="space-y-1.5">
-                      <div class="font-bold text-slate-700 dark:text-slate-200">
+                      <div class="font-bold text-indigo-200">
                         File Format${formatFiles.length > 1 ? ` (${formatFiles.length} file)` : ''}:
                       </div>
                       <div class="space-y-1.5">
@@ -2677,13 +2667,13 @@
                           const isExternalFile = fileHref.startsWith('http');
                           const sizeLabel = (Number(f.size) > 0) ? ` (${formatBytes(f.size)})` : '';
                           return `
-                            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-indigo-200/60 dark:border-indigo-800/60">
-                              <span class="text-slate-700 dark:text-slate-200 min-w-0 break-all">
-                                <span class="font-bold">📄 File ${idx + 1}:</span> ${esc(fileName)}${sizeLabel}${f.tooLarge ? ' <span class="text-amber-700 dark:text-amber-400 font-semibold">— cek Drive/WA</span>' : ''}
+                            <div class="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 rounded-lg bg-[#0b1120]/80 border border-indigo-500/20">
+                              <span class="text-slate-200 min-w-0 break-all">
+                                <span class="font-bold text-indigo-300">📄 File ${idx + 1}:</span> ${esc(fileName)}${sizeLabel}${f.tooLarge ? ' <span class="text-amber-400 font-semibold">— cek Drive/WA</span>' : ''}
                               </span>
                               ${fileHref
-                                ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(fileName)}"`} class="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400 text-white text-[11px] font-bold shrink-0 transition">${isExternalFile ? 'Buka / Unduh' : 'Unduh'}</a>`
-                                : (f.tooLarge ? `<span class="text-[11px] font-semibold text-amber-700 dark:text-amber-400 shrink-0">Cek Drive / WA</span>` : '')
+                                ? `<a href="${esc(fileHref)}" ${isExternalFile ? 'target="_blank" rel="noopener noreferrer"' : `download="${esc(fileName)}"`} class="inline-flex items-center px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-bold shrink-0 transition">${isExternalFile ? 'Buka / Unduh' : 'Unduh'}</a>`
+                                : (f.tooLarge ? `<span class="text-[11px] font-semibold text-amber-400 shrink-0">Cek Drive / WA</span>` : '')
                               }
                             </div>
                           `;
@@ -2692,31 +2682,31 @@
                     </div>
                   ` : ''}
                   ${o.driveLink ? `
-                    <div class="break-all text-slate-700 dark:text-slate-200 ${formatFiles.length ? 'pt-1.5 border-t border-indigo-200/60 dark:border-indigo-800/60' : ''}">
-                      <b>Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-700 dark:text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
+                    <div class="break-all text-slate-200 ${formatFiles.length ? 'pt-1.5 border-t border-indigo-500/20' : ''}">
+                      <b class="text-indigo-200">Link / Catatan Draf:</b> ${driveHref ? `<a href="${esc(driveHref)}" target="_blank" rel="noopener noreferrer" class="font-bold text-teal-400 hover:underline">${esc(o.driveLink)}</a>` : esc(o.driveLink)}
                     </div>
                   ` : ''}
                 </div>
               ` : ''}
 
-              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 text-xs">
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 border-t border-white/[0.07] text-xs">
                 <div>
-                  <label class="block font-bold text-slate-500 mb-1">Status Pengerjaan</label>
-                  <select onchange="admin.updateStage('${esc(o.id)}', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                  <label class="block font-bold text-slate-400 mb-1">Status Pengerjaan</label>
+                  <select onchange="admin.updateStage('${esc(o.id)}', this.value)" class="zr-input w-full px-3 py-2 rounded-xl font-bold">
                     ${STAGES.map(s => `<option value="${esc(s.key)}" ${o.stage === s.key ? 'selected' : ''}>${esc(s.key)}</option>`).join('')}
                   </select>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-500 mb-1">Status DP 50%${o.dpConfirmedAt ? ` • ${esc(o.dpConfirmedAt)}` : ''}</label>
-                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'dp', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                  <label class="block font-bold text-slate-400 mb-1">Status DP 50%${o.dpConfirmedAt ? ` • ${esc(o.dpConfirmedAt)}` : ''}</label>
+                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'dp', this.value)" class="zr-input w-full px-3 py-2 rounded-xl font-bold">
                     <option value="unpaid" ${o.dpStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
                     <option value="pending_verify" ${o.dpStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
                     <option value="verified" ${o.dpStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
                   </select>
                 </div>
                 <div>
-                  <label class="block font-bold text-slate-500 mb-1">Status Pelunasan 50%${o.finalConfirmedAt ? ` • ${esc(o.finalConfirmedAt)}` : ''}</label>
-                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'final', this.value)" class="w-full px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 font-bold">
+                  <label class="block font-bold text-slate-400 mb-1">Status Pelunasan 50%${o.finalConfirmedAt ? ` • ${esc(o.finalConfirmedAt)}` : ''}</label>
+                  <select onchange="admin.updatePayStatus('${esc(o.id)}', 'final', this.value)" class="zr-input w-full px-3 py-2 rounded-xl font-bold">
                     <option value="unpaid" ${o.finalStatus === 'unpaid' ? 'selected' : ''}>Belum Bayar</option>
                     <option value="pending_verify" ${o.finalStatus === 'pending_verify' ? 'selected' : ''}>Cek Bukti</option>
                     <option value="verified" ${o.finalStatus === 'verified' ? 'selected' : ''}>Lunas (Verified)</option>
@@ -2725,22 +2715,22 @@
               </div>
 
               ${(o.logs && o.logs.length) ? `
-                <div class="space-y-1 max-h-28 overflow-y-auto pt-1 border-t border-slate-100 dark:border-slate-800">
+                <div class="space-y-1 max-h-28 overflow-y-auto pt-2 border-t border-white/[0.07]">
                   ${o.logs.slice().reverse().map(l => `
                     <div class="flex items-start gap-2 text-[11px]">
-                      <span class="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-bold shrink-0">${esc(l.time)}</span>
-                      <span class="text-slate-600 dark:text-slate-300 pt-0.5">${esc(l.text)}</span>
+                      <span class="px-1.5 py-0.5 rounded bg-white/[0.06] text-slate-400 font-bold shrink-0">${esc(l.time)}</span>
+                      <span class="text-slate-300 pt-0.5">${esc(l.text)}</span>
                     </div>
                   `).join('')}
                 </div>
               ` : ''}
 
-              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/[0.07]">
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold hover:bg-slate-200 dark:hover:bg-slate-700 transition">+ Catatan Progres</button>
-                  ${waClientUrl ? `<a href="${waClientUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold transition">Chat WA Klien</a>` : ''}
+                  <button type="button" onclick="admin.addLog('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.11] border border-white/[0.08] text-slate-200 text-xs font-bold transition">+ Catatan Progres</button>
+                  ${waClientUrl ? `<a href="${waClientUrl}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">Chat WA Klien</a>` : ''}
                 </div>
-                <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-50 dark:hover:bg-rose-950/50 transition">Hapus</button>
+                <button type="button" onclick="admin.deleteOrder('${esc(o.id)}')" class="px-3 py-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-bold transition">Hapus</button>
               </div>
             </article>
           `;
@@ -2749,22 +2739,50 @@
 
       function renderOrdersTab() {
         const counts = getStageCounts();
+        const activeServiceShortcut = SERVICE_SHORTCUTS.find(sg => sg.key === ui.filterServiceGroup) || null;
+        const hasSpecialFilter = ui.filterActionOnly || Boolean(activeServiceShortcut) || ui.filterStage === 'IN_PROGRESS';
+
+        const activeBadges = [];
+        if (ui.filterActionOnly) {
+          activeBadges.push('<span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/35 text-amber-300 text-[11px] font-extrabold">Filter: Action Required (Menunggu Bayar / Verifikasi)</span>');
+        }
+        if (ui.filterStage === 'IN_PROGRESS') {
+          activeBadges.push('<span class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/35 text-emerald-300 text-[11px] font-extrabold">Filter: Live In Progress (Dikerjakan &amp; Preview PDF)</span>');
+        }
+        if (activeServiceShortcut) {
+          activeBadges.push(`<span class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-500/35 text-indigo-300 text-[11px] font-extrabold">Kategori: ${esc(activeServiceShortcut.label)}</span>`);
+        }
+
         return `
           <div class="space-y-4 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div class="flex flex-col lg:flex-row gap-3">
-              <input id="admin-search-input" type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, WA, judul, kampus..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-500 transition" />
+              <input id="admin-search-input" type="search" value="${esc(ui.search)}" oninput="admin.setSearch(this.value)" placeholder="Cari kode order, nama, WA, judul, kampus..." class="zr-input flex-1 px-4 py-2.5 rounded-xl text-sm font-semibold" />
               <div class="flex flex-wrap gap-2">
-                <select onchange="admin.setSortBy(this.value)" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs sm:text-sm font-bold transition">
+                <select onchange="admin.setSortBy(this.value)" class="zr-input px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-bold">
                   <option value="newest" ${ui.sortBy === 'newest' ? 'selected' : ''}>Urut: Terbaru</option>
                   <option value="deadline" ${ui.sortBy === 'deadline' ? 'selected' : ''}>Urut: Deadline Terdekat</option>
                 </select>
-                <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold transition">Backup JSON</button>
+                <button type="button" onclick="admin.exportBackup()" class="px-3.5 py-2.5 rounded-xl border border-white/[0.1] bg-[#0f172a] hover:bg-slate-800 text-slate-200 text-xs font-bold transition inline-flex items-center gap-1.5">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+                  <span>Backup JSON</span>
+                </button>
               </div>
             </div>
 
+            ${hasSpecialFilter ? `
+              <div class="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.03] border border-white/[0.08]">
+                <div class="flex flex-wrap items-center gap-2">
+                  ${activeBadges.join('')}
+                </div>
+                <button type="button" onclick="admin.clearOrderFilters()" class="text-xs font-extrabold text-slate-300 hover:text-white underline underline-offset-2">
+                  Reset Filter ✕
+                </button>
+              </div>
+            ` : ''}
+
             <div class="flex items-center gap-2 overflow-x-auto py-1 -mx-1 px-1 no-scrollbar" role="group" aria-label="Filter status pesanan">
               ${FILTER_CHIPS.map(chip => {
-                const isActive = ui.filterStage === chip.key;
+                const isActive = !ui.filterActionOnly && ui.filterStage === chip.key;
                 const count = counts[chip.key] ?? 0;
                 return `
                   <button
@@ -2788,6 +2806,9 @@
         `;
       }
 
+      // ==========================================================
+      // RENDER: TAB SERVICE RATES
+      // ==========================================================
       function renderRatesTab() {
         const r = state.rates;
         const fields = [
@@ -2816,96 +2837,179 @@
           ['expressPercent', 'Biaya Express < 24 Jam (%)']
         ];
         return `
-          <form onsubmit="admin.saveRates(event)" class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+          <form onsubmit="admin.saveRates(event)" class="bento-card p-6 space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan Tarif Layanan</h2>
-              <p class="text-xs text-slate-500">Perubahan langsung tersimpan ke Supabase dan otomatis berlaku di kalkulator Portal Klien semua perangkat.</p>
+              <h2 class="text-lg font-extrabold text-slate-50">Pengaturan Tarif Layanan</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Perubahan langsung tersimpan ke Supabase dan otomatis berlaku di kalkulator Portal Klien semua perangkat.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               ${fields.map(([k, label]) => `
                 <div>
-                  <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">${esc(label)}</label>
-                  <input name="${k}" type="number" min="0" value="${Number(r[k]) || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-bold tabular-nums" />
+                  <label class="block text-xs font-bold text-slate-300 mb-1.5">${esc(label)}</label>
+                  <input name="${k}" type="number" min="0" value="${Number(r[k]) || 0}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-bold tabular-nums" />
                 </div>
               `).join('')}
             </div>
-            <button type="submit" ${ui.savingRates ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
-              ${ui.savingRates ? 'Menyimpan...' : 'Simpan Tarif'}
-            </button>
+            <div class="pt-2">
+              <button type="submit" ${ui.savingRates ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold transition shadow-lg shadow-indigo-600/25 disabled:opacity-60 disabled:cursor-wait">
+                ${ui.savingRates ? 'Menyimpan...' : 'Simpan Tarif'}
+              </button>
+            </div>
           </form>
         `;
       }
 
+      // ==========================================================
+      // RENDER: TAB PAYMENT & WA (QRIS & WHATSAPP)
+      // ==========================================================
       function renderQrisTab() {
         const s = state.settings;
         const danaSrc = safeImageSrc(s.danaQrisImage);
         const briSrc = safeImageSrc(s.briQrisImage);
         return `
-          <form onsubmit="admin.saveSettings(event)" class="bento-card bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 shadow-sm space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
+          <form onsubmit="admin.saveSettings(event)" class="bento-card p-6 space-y-5 ${shouldAnimateTabPanel ? 'tab-panel-enter' : ''}">
             <div>
-              <h2 class="text-lg font-extrabold text-slate-900 dark:text-white">Pengaturan QRIS &amp; WhatsApp</h2>
-              <p class="text-xs text-slate-500">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.</p>
+              <h2 class="text-lg font-extrabold text-slate-50">Pengaturan QRIS &amp; WhatsApp</h2>
+              <p class="text-xs text-slate-400 mt-0.5">Atur data merchant, nomor WhatsApp tujuan konfirmasi, batas revisi, dan unggah gambar QRIS ke Supabase Storage.</p>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Nama Studio</label>
-                <input name="studioName" type="text" value="${esc(s.studioName)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Nama Studio</label>
+                <input name="studioName" type="text" value="${esc(s.studioName)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">No. WhatsApp Admin (628xxx)</label>
-                <input name="whatsapp" type="text" value="${esc(s.whatsapp)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">No. WhatsApp Admin (628xxx)</label>
+                <input name="whatsapp" type="text" value="${esc(s.whatsapp)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Merchant DANA Bisnis</label>
-                <input name="danaMerchant" type="text" value="${esc(s.danaMerchant)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Merchant DANA Bisnis</label>
+                <input name="danaMerchant" type="text" value="${esc(s.danaMerchant)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">NMID DANA Bisnis</label>
-                <input name="danaNmid" type="text" value="${esc(s.danaNmid)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">NMID DANA Bisnis</label>
+                <input name="danaNmid" type="text" value="${esc(s.danaNmid)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Merchant BRI QRIS</label>
-                <input name="briMerchant" type="text" value="${esc(s.briMerchant)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Merchant BRI QRIS</label>
+                <input name="briMerchant" type="text" value="${esc(s.briMerchant)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">NMID BRI QRIS</label>
-                <input name="briNmid" type="text" value="${esc(s.briNmid)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-mono font-semibold" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">NMID BRI QRIS</label>
+                <input name="briNmid" type="text" value="${esc(s.briNmid)}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-mono font-semibold" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Maks. Revisi Minor Default</label>
-                <input name="maxRevisions" type="number" min="0" value="${Number(s.maxRevisions) || 4}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold tabular-nums" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Maks. Revisi Minor Default</label>
+                <input name="maxRevisions" type="number" min="0" value="${Number(s.maxRevisions) || 4}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold tabular-nums" />
               </div>
               <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Potongan MDR QRIS (%)</label>
-                <input name="mdrPercent" type="number" min="0" step="0.1" value="${Number(s.mdrPercent) || 0}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-sm font-semibold tabular-nums" />
+                <label class="block text-xs font-bold text-slate-300 mb-1.5">Potongan MDR QRIS (%)</label>
+                <input name="mdrPercent" type="number" min="0" step="0.1" value="${Number(s.mdrPercent) || 0}" class="zr-input w-full px-3.5 py-2.5 rounded-xl text-sm font-semibold tabular-nums" />
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS DANA Bisnis (PNG/JPG/WebP, maks. 2 MB)</label>
-                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs" />
-                ${ui.uploadingQris === 'danaQrisImage' ? `<div class="mt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">Mengunggah QRIS DANA...</div>` : ''}
+              <div class="p-4 rounded-xl bg-[#0b1120]/70 border border-white/[0.08] space-y-2.5">
+                <label class="block text-xs font-bold text-slate-200">Upload QRIS DANA Bisnis (PNG/JPG/WebP, maks. 2 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'danaQrisImage')" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+                ${ui.uploadingQris === 'danaQrisImage' ? `<div class="text-xs font-bold text-indigo-400">Mengunggah QRIS DANA...</div>` : ''}
                 ${danaSrc ? `
-                  <div class="mt-2 flex items-start gap-2">
-                    <img src="${esc(danaSrc)}" alt="QRIS DANA" class="h-36 rounded-xl border border-slate-200 object-contain bg-white p-1.5" />
-                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('danaQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold disabled:opacity-50">Hapus</button>
+                  <div class="pt-1 flex items-start gap-3">
+                    <img src="${esc(danaSrc)}" alt="QRIS DANA" class="h-36 rounded-xl border border-white/15 object-contain bg-white p-1.5" />
+                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('danaQrisImage')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-bold disabled:opacity-50">Hapus</button>
                   </div>
                 ` : ''}
               </div>
-              <div>
-                <label class="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">Upload QRIS BRI (PNG/JPG/WebP, maks. 2 MB)</label>
-                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs" />
-                ${ui.uploadingQris === 'briQrisImage' ? `<div class="mt-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">Mengunggah QRIS BRI...</div>` : ''}
+              <div class="p-4 rounded-xl bg-[#0b1120]/70 border border-white/[0.08] space-y-2.5">
+                <label class="block text-xs font-bold text-slate-200">Upload QRIS BRI (PNG/JPG/WebP, maks. 2 MB)</label>
+                <input type="file" accept="image/png,image/jpeg,image/webp" ${ui.uploadingQris ? 'disabled' : ''} onchange="admin.uploadQris(this, 'briQrisImage')" class="w-full text-xs text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-600 file:text-white hover:file:bg-indigo-500" />
+                ${ui.uploadingQris === 'briQrisImage' ? `<div class="text-xs font-bold text-indigo-400">Mengunggah QRIS BRI...</div>` : ''}
                 ${briSrc ? `
-                  <div class="mt-2 flex items-start gap-2">
-                    <img src="${esc(briSrc)}" alt="QRIS BRI" class="h-36 rounded-xl border border-slate-200 object-contain bg-white p-1.5" />
-                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('briQrisImage')" class="px-2.5 py-1 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 dark:text-rose-400 text-[11px] font-bold disabled:opacity-50">Hapus</button>
+                  <div class="pt-1 flex items-start gap-3">
+                    <img src="${esc(briSrc)}" alt="QRIS BRI" class="h-36 rounded-xl border border-white/15 object-contain bg-white p-1.5" />
+                    <button type="button" ${ui.uploadingQris ? 'disabled' : ''} onclick="admin.removeQris('briQrisImage')" class="px-2.5 py-1.5 rounded-lg border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-[11px] font-bold disabled:opacity-50">Hapus</button>
                   </div>
                 ` : ''}
               </div>
             </div>
-            <button type="submit" ${ui.savingSettings ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-extrabold transition disabled:opacity-60 disabled:cursor-wait">
-              ${ui.savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
-            </button>
+            <div class="pt-2">
+              <button type="submit" ${ui.savingSettings ? 'disabled' : ''} class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-extrabold transition shadow-lg shadow-indigo-600/25 disabled:opacity-60 disabled:cursor-wait">
+                ${ui.savingSettings ? 'Menyimpan...' : 'Simpan Pengaturan'}
+              </button>
+            </div>
           </form>
+        `;
+      }
+
+      // ==========================================================
+      // RENDER: SHELL WORKSPACE UTAMA
+      // ==========================================================
+      function getPageHeading() {
+        if (ui.tab === 'overview') {
+          return { title: 'Overview', subtitle: 'Ringkasan finansial, grafik analitik, dan antrean tindakan cepat.' };
+        }
+        if (ui.tab === 'orders') {
+          if (ui.filterActionOnly) {
+            return { title: 'Action Required', subtitle: 'Daftar pesanan yang menunggu pembayaran atau verifikasi bukti bayar.' };
+          }
+          const sg = SERVICE_SHORTCUTS.find(x => x.key === ui.filterServiceGroup);
+          if (sg) {
+            return { title: `Orders — ${sg.label}`, subtitle: `Daftar pesanan khusus kategori ${sg.label}.` };
+          }
+          return { title: 'All Orders', subtitle: 'Kelola status pengerjaan, verifikasi pembayaran, lampiran, dan backup data.' };
+        }
+        if (ui.tab === 'rates') {
+          return { title: 'Service Rates', subtitle: 'Konfigurasi tarif layanan dasar, kertas, add-on, dan express.' };
+        }
+        return { title: 'Payment & WA', subtitle: 'Pengaturan merchant QRIS, WhatsApp admin, dan potongan MDR.' };
+      }
+
+      function renderDashboard(animateKpiNow) {
+        const metrics = getDashboardMetrics();
+        const heading = getPageHeading();
+
+        return `
+          <div class="min-h-screen flex flex-col lg:flex-row">
+            ${renderSidebar(metrics)}
+
+            <div class="flex-1 min-w-0 flex flex-col">
+              <!-- Top Bar Mobile (Collapsible Sidebar Trigger) & Compact Page Header -->
+              <header class="sticky top-0 z-30 h-16 px-4 sm:px-6 lg:px-8 bg-[#0b1120]/85 backdrop-blur-md border-b border-white/[0.08] flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <button type="button" onclick="admin.toggleSidebar()" aria-label="Buka navigasi" class="lg:hidden w-9 h-9 rounded-xl border border-white/[0.09] bg-white/[0.04] hover:bg-white/[0.09] text-slate-200 flex items-center justify-center shrink-0 transition">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>
+                    </svg>
+                  </button>
+                  <div class="min-w-0 leading-tight">
+                    <h1 class="text-base sm:text-lg font-extrabold text-slate-50 truncate">${esc(heading.title)}</h1>
+                    <p class="hidden sm:block text-[11px] text-slate-400 truncate">${esc(heading.subtitle)}</p>
+                  </div>
+                </div>
+
+                <div class="flex items-center gap-2 shrink-0">
+                  <div class="hidden md:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-bold text-emerald-300">
+                    <span class="pulse-dot pulse-dot--sm" aria-hidden="true"></span>
+                    <span>Supabase Connected</span>
+                  </div>
+                  <button type="button" onclick="admin.refreshData()" ${ui.loadingData ? 'disabled' : ''} class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-white/[0.09] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-bold text-slate-200 transition disabled:opacity-50">
+                    <svg class="w-3.5 h-3.5 ${ui.loadingData ? 'animate-spin' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                    </svg>
+                    <span class="hidden sm:inline">${ui.loadingData ? 'Memuat...' : 'Refresh'}</span>
+                  </button>
+                </div>
+              </header>
+
+              <main class="flex-1 w-full max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-5 sm:py-6 pb-16">
+                ${
+                  ui.tab === 'overview'
+                    ? renderOverviewTab(metrics, animateKpiNow)
+                    : ui.tab === 'orders'
+                      ? renderOrdersTab()
+                      : ui.tab === 'rates'
+                        ? renderRatesTab()
+                        : renderQrisTab()
+                }
+              </main>
+            </div>
+          </div>
         `;
       }
 
@@ -2915,58 +3019,72 @@
         cancelKpiAnimation();
 
         if (!ui.authReady) {
-          destroyCharts();
+          destroyOverviewChart();
           root.innerHTML = renderLoadingScreen();
         } else if (isAdminUser(ui.user)) {
           stopLockoutTicker();
-          const animateKpiNow = ui.tab === 'home' && shouldAnimateKpi && !ui.loadingData;
-          const slideNavNow = shouldSlideNavIndicator;
-          shouldSlideNavIndicator = false;
+          const animateKpiNow = ui.tab === 'overview' && shouldAnimateKpi && !ui.loadingData;
 
           root.innerHTML = renderDashboard(animateKpiNow);
           shouldAnimateTabPanel = false;
 
-          syncNavIndicator(slideNavNow);
-
-          if (ui.tab === 'home') {
+          if (ui.tab === 'overview') {
             if (animateKpiNow) {
               shouldAnimateKpi = false;
               animateKpiCounters();
             }
-            if (ui.showCharts) {
-              renderCharts();
+            if (!(ui.loadingData && !state.orders.length)) {
+              renderActiveOverviewChart();
             } else {
-              destroyCharts();
+              destroyOverviewChart();
             }
           } else {
-            destroyCharts();
+            destroyOverviewChart();
           }
         } else {
-          destroyCharts();
+          destroyOverviewChart();
           resetUiAnimationFlags();
           root.innerHTML = renderLogin();
           syncLockoutTicker();
         }
       }
 
+      // ==========================================================
+      // HANDLER AKSI GLOBAL (window.admin)
+      // ==========================================================
       window.admin = {
-        toggleTheme() {
-          ui.theme = ui.theme === 'dark' ? 'light' : 'dark';
-          applyTheme(ui.theme);
-          render();
+        toggleSidebar() {
+          ui.sidebarOpen = !ui.sidebarOpen;
+          syncSidebarDrawerDom();
         },
-        toggleChartsSection() {
-          ui.showCharts = !ui.showCharts;
-          if (!ui.showCharts) destroyCharts();
-          render();
+        closeSidebar() {
+          ui.sidebarOpen = false;
+          syncSidebarDrawerDom();
+        },
+        setOverviewChart(chartType) {
+          const valid = ['revenue', 'service', 'status'].includes(chartType) ? chartType : 'revenue';
+          if (ui.activeChart === valid) return;
+          ui.activeChart = valid;
+          document.querySelectorAll('#overview-chart-switcher button[data-chart]').forEach(btn => {
+            btn.setAttribute('data-active', btn.dataset.chart === valid ? 'true' : 'false');
+          });
+          renderActiveOverviewChart();
         },
         setRevenuePeriod(period) {
           const valid = (period === '7d' || period === '30d' || period === 'monthly') ? period : '7d';
           if (ui.revenuePeriod === valid) return;
           ui.revenuePeriod = valid;
-          const tabsEl = document.getElementById('revenue-period-tabs');
-          if (tabsEl) tabsEl.innerHTML = renderRevenuePeriodTabsHtml();
-          renderRevenueChart();
+          renderActiveOverviewChart();
+        },
+        setRecentFilter(filter) {
+          const valid = ['all', 'active', 'done'].includes(filter) ? filter : 'all';
+          if (ui.recentFilter === valid) return;
+          ui.recentFilter = valid;
+          document.querySelectorAll('#recent-orders-tabs button[data-recent]').forEach(btn => {
+            btn.setAttribute('data-active', btn.dataset.recent === valid ? 'true' : 'false');
+          });
+          const body = document.getElementById('recent-orders-body');
+          if (body) body.innerHTML = renderRecentOrdersRowsHtml();
         },
         async login(e) {
           e.preventDefault();
@@ -2994,7 +3112,7 @@
             const { data, error } = await sb.auth.signInWithPassword({ email, password });
             if (error) throw error;
 
-            // Lapisan 3: Verifikasi ketat email admin setelah login Supabase Auth
+            // Verifikasi ketat email admin setelah login Supabase Auth
             if (!isAdminUser(data?.user)) {
               await sb.auth.signOut().catch(() => {});
               throw new Error('Akun ini tidak memiliki hak akses admin.');
@@ -3002,10 +3120,11 @@
 
             resetLockout();
             ui.user = data.user;
-            ui.tab = 'home';
+            ui.tab = 'overview';
+            ui.sidebarOpen = false;
             shouldAnimateTabPanel = true;
             startIdleMonitor();
-            toast('Berhasil masuk ke Admin Panel!');
+            toast('Berhasil masuk ke ZeroRev Ops Workspace!');
             await loadAllData();
           } catch (err) {
             console.error('Login admin gagal:', err);
@@ -3023,13 +3142,14 @@
         },
         async logout() {
           stopIdleMonitor();
-          destroyCharts();
+          destroyOverviewChart();
           resetUiAnimationFlags();
           if (sb) {
             try { await sb.auth.signOut(); } catch {}
           }
           ui.user = null;
-          ui.tab = 'home';
+          ui.tab = 'overview';
+          ui.sidebarOpen = false;
           state = getDefaultState();
           toast('Berhasil keluar dari Admin Panel.');
           render();
@@ -3039,18 +3159,73 @@
           toast('Data terbaru berhasil dimuat.');
         },
         setTab(tab) {
-          if (!['home', 'orders', 'rates', 'qris'].includes(tab)) return;
-          if (ui.tab === tab) return;
-          captureNavIndicatorRect();
-          ui.tab = tab;
-          shouldAnimateTabPanel = true;
-          shouldSlideNavIndicator = true;
-          if (tab === 'home') {
+          if (!['overview', 'orders', 'rates', 'qris'].includes(tab)) return;
+          ui.sidebarOpen = false;
+          if (tab === 'orders') {
+            ui.filterActionOnly = false;
+            ui.filterServiceGroup = 'ALL';
+            ui.filterStage = 'ALL';
+            ui.search = '';
+          }
+          if (tab === 'overview') {
             shouldAnimateKpi = true;
           }
+          ui.tab = tab;
+          shouldAnimateTabPanel = true;
           render();
-          scrollActiveNavTabIntoView();
           window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        openActionRequired() {
+          ui.sidebarOpen = false;
+          ui.tab = 'orders';
+          ui.filterActionOnly = true;
+          ui.filterStage = 'ALL';
+          ui.filterServiceGroup = 'ALL';
+          ui.search = '';
+          shouldAnimateTabPanel = true;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        openLiveStatus(stageKey) {
+          ui.sidebarOpen = false;
+          ui.tab = 'orders';
+          ui.filterActionOnly = false;
+          ui.filterServiceGroup = 'ALL';
+          ui.filterStage = stageKey;
+          ui.search = '';
+          shouldAnimateTabPanel = true;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        openServiceCategory(groupKey) {
+          const valid = SERVICE_SHORTCUTS.some(sg => sg.key === groupKey) ? groupKey : 'ALL';
+          ui.sidebarOpen = false;
+          ui.tab = 'orders';
+          ui.filterActionOnly = false;
+          ui.filterStage = 'ALL';
+          ui.filterServiceGroup = valid;
+          ui.search = '';
+          shouldAnimateTabPanel = true;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        openOrderDetail(orderId) {
+          ui.sidebarOpen = false;
+          ui.tab = 'orders';
+          ui.filterActionOnly = false;
+          ui.filterStage = 'ALL';
+          ui.filterServiceGroup = 'ALL';
+          ui.search = String(orderId || '');
+          shouldAnimateTabPanel = true;
+          render();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        clearOrderFilters() {
+          ui.filterActionOnly = false;
+          ui.filterStage = 'ALL';
+          ui.filterServiceGroup = 'ALL';
+          ui.search = '';
+          render();
         },
         setSearch(val) {
           ui.search = val;
@@ -3063,8 +3238,13 @@
         },
         setFilterStage(val) {
           const validKey = FILTER_CHIPS.some(c => c.key === val) ? val : 'ALL';
-          if (ui.filterStage === validKey) return;
+          const needsFullReRender = ui.filterActionOnly || ui.filterStage === 'IN_PROGRESS';
+          ui.filterActionOnly = false;
           ui.filterStage = validKey;
+          if (needsFullReRender) {
+            render();
+            return;
+          }
           syncFilterChipClasses();
           swapOrdersListSmooth();
         },
@@ -3073,6 +3253,13 @@
           if (ui.sortBy === next) return;
           ui.sortBy = next;
           swapOrdersListSmooth();
+        },
+        async quickVerifyPayment(orderId, type) {
+          const o = state.orders.find(x => x.id === orderId);
+          if (!o || !sb) return;
+          const label = type === 'dp' ? 'DP 50%' : 'Pelunasan 50%';
+          if (!confirm(`Konfirmasi verifikasi ${label} untuk pesanan ${orderId} (${o.clientName})?`)) return;
+          await this.updatePayStatus(orderId, type, 'verified');
         },
         async updateStage(orderId, stage) {
           const o = state.orders.find(x => x.id === orderId);
@@ -3382,7 +3569,7 @@
           const { data: { session } } = await sb.auth.getSession();
           if (session?.user && isAdminUser(session.user)) {
             ui.user = session.user;
-            ui.tab = 'home';
+            ui.tab = 'overview';
             ui.authReady = true;
             startIdleMonitor();
             await loadAllData();
@@ -3405,19 +3592,21 @@
         sb.auth.onAuthStateChange((event, session) => {
           if (event === 'SIGNED_OUT') {
             stopIdleMonitor();
-            destroyCharts();
+            destroyOverviewChart();
             resetUiAnimationFlags();
             ui.user = null;
-            ui.tab = 'home';
+            ui.tab = 'overview';
+            ui.sidebarOpen = false;
             state = getDefaultState();
             render();
           } else if (session?.user && !isAdminUser(session.user)) {
             stopIdleMonitor();
-            destroyCharts();
+            destroyOverviewChart();
             resetUiAnimationFlags();
             sb.auth.signOut().catch(() => {});
             ui.user = null;
-            ui.tab = 'home';
+            ui.tab = 'overview';
+            ui.sidebarOpen = false;
             state = getDefaultState();
             render();
           } else if (event === 'TOKEN_REFRESHED' && session?.user && isAdminUser(session.user)) {
