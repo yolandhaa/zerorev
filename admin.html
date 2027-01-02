@@ -318,7 +318,7 @@
         inset 0 1px 0 rgba(255, 255, 255, 0.07),
         0 18px 38px -18px rgba(2, 6, 23, 0.85);
       --bento-muted: #94a3b8;
-      --bento-heading: #f1f5f9;
+      --bento-heading: #f8fafc;
     }
 
     /* Latar utama & header gelap yang tenang di mata */
@@ -326,7 +326,7 @@
       background-color: var(--bento-page-bg);
       background-image: radial-gradient(
         900px 420px at 50% -120px,
-        rgba(56, 189, 248, 0.06),
+        rgba(99, 102, 241, 0.08),
         transparent 70%
       );
       color: var(--bento-heading);
@@ -586,31 +586,76 @@
     html.dark .bento-chart-card {
       background: linear-gradient(
         180deg,
-        rgba(30, 41, 59, 0.84) 0%,
-        rgba(15, 23, 42, 0.96) 100%
+        #1e293b 0%,
+        #0f172a 100%
       );
       border: 1px solid rgba(255, 255, 255, 0.08);
     }
 
-    /* Segmented control periode grafik (#revenue-period-tabs) */
-    html.dark #revenue-period-tabs {
+    /* Kartu khusus Grafik Pemasukan (Smooth Spline Area - Tema Gelap ZeroRev) */
+    .bento-revenue-card {
+      background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      color: #f8fafc;
+      box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.05),
+        0 14px 32px -18px rgba(2, 6, 23, 0.72);
+    }
+
+    .bento-revenue-card:hover {
+      border-color: rgba(99, 102, 241, 0.28);
+    }
+
+    .bento-revenue-card #revenue-period-tabs {
       background-color: #0f172a;
       border: 1px solid rgba(255, 255, 255, 0.08);
       border-radius: 0.75rem;
     }
 
-    html.dark #revenue-period-tabs button[data-period] {
+    .bento-revenue-card #revenue-period-tabs button[data-period] {
       color: #94a3b8;
     }
 
-    html.dark #revenue-period-tabs button[data-period]:hover {
-      color: #f1f5f9;
+    .bento-revenue-card #revenue-period-tabs button[data-period]:hover {
+      color: #f8fafc;
     }
 
-    html.dark #revenue-period-tabs button.shadow-sm {
+    .bento-revenue-card #revenue-period-tabs button[data-active="true"] {
       background-color: #1e293b;
-      color: #93c5fd;
-      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+      color: #a5b4fc;
+      box-shadow: inset 0 0 0 1px rgba(99, 102, 241, 0.35), 0 2px 8px -2px rgba(2, 6, 23, 0.5);
+    }
+
+    /* Lencana pertumbuhan pemasukan */
+    .revenue-growth-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.25rem;
+      padding: 0.1875rem 0.625rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      line-height: 1.125rem;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.01em;
+    }
+
+    .revenue-growth-badge--up {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: #34d399;
+      border: 1px solid rgba(52, 211, 153, 0.25);
+    }
+
+    .revenue-growth-badge--down {
+      background-color: rgba(244, 63, 94, 0.15);
+      color: #fb7185;
+      border: 1px solid rgba(251, 113, 133, 0.25);
+    }
+
+    .revenue-growth-badge--flat {
+      background-color: rgba(148, 163, 184, 0.14);
+      color: #94a3b8;
+      border: 1px solid rgba(148, 163, 184, 0.22);
     }
 
     /* Penyelarasan banner pintasan di bagian bawah Tab Beranda */
@@ -1506,6 +1551,62 @@
         }
       };
 
+      // Plugin Garis Crosshair Vertikal + Halo Bercahaya Biru Indigo saat Hover / Sentuh
+      const revenueHoverGlowPlugin = {
+        id: 'revenueHoverGlowPlugin',
+        beforeDatasetsDraw(chart) {
+          const activeElements = chart.tooltip?.getActiveElements?.() || [];
+          if (!activeElements.length) return;
+          const point = activeElements[0]?.element;
+          const { ctx, chartArea } = chart;
+          if (!point || !chartArea) return;
+
+          ctx.save();
+          const lineGrad = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+          lineGrad.addColorStop(0, 'rgba(99, 102, 241, 0.12)');
+          lineGrad.addColorStop(0.5, 'rgba(99, 102, 241, 0.45)');
+          lineGrad.addColorStop(1, 'rgba(99, 102, 241, 0.04)');
+
+          ctx.beginPath();
+          ctx.setLineDash([4, 4]);
+          ctx.lineWidth = 1.25;
+          ctx.strokeStyle = lineGrad;
+          ctx.moveTo(point.x, chartArea.top);
+          ctx.lineTo(point.x, chartArea.bottom);
+          ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.restore();
+        },
+        afterDatasetsDraw(chart) {
+          const activeElements = chart.tooltip?.getActiveElements?.() || [];
+          if (!activeElements.length) return;
+          const point = activeElements[0]?.element;
+          const { ctx } = chart;
+          if (!point) return;
+
+          ctx.save();
+          // Pendar luar indigo lembut (glow halo)
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 13, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.25)';
+          ctx.fill();
+
+          // Titik inti biru indigo bercahaya dengan cincin putih tegas
+          ctx.shadowColor = 'rgba(99, 102, 241, 0.85)';
+          ctx.shadowBlur = 12;
+          ctx.beginPath();
+          ctx.arc(point.x, point.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#6366f1';
+          ctx.fill();
+
+          ctx.shadowBlur = 0;
+          ctx.lineWidth = 2.5;
+          ctx.strokeStyle = '#ffffff';
+          ctx.stroke();
+          ctx.restore();
+        }
+      };
+
       function getOrderVerifiedBreakdown(o) {
         const dp = o.dpStatus === 'verified' ? (Number(o.dpAmount) || 0) : 0;
         const fin = o.finalStatus === 'verified' ? (Number(o.finalAmount) || 0) : 0;
@@ -1529,6 +1630,9 @@
 
         const buckets = [];
         const bucketMap = new Map();
+        const prevKeySet = new Set();
+        let periodLabel = '7 hari terakhir';
+        let prevPeriodLabel = '7 hari sebelumnya';
 
         if (period === 'monthly') {
           const monthIdx = (y, m) => y * 12 + m;
@@ -1544,13 +1648,19 @@
 
           for (let idx = startIdx; idx <= currentIdx; idx++) {
             const y = Math.floor(idx / 12);
-            const m = idx % 12;
+            const m = ((idx % 12) + 12) % 12;
             const d = new Date(y, m, 1);
             const key = toLocalMonthKey(d);
             const label = d.toLocaleDateString('id-ID', { month: 'short', year: '2-digit' });
             const b = { key, label, dp: 0, fin: 0, count: 0 };
             buckets.push(b);
             bucketMap.set(key, b);
+          }
+
+          for (let idx = startIdx - buckets.length; idx < startIdx; idx++) {
+            const y = Math.floor(idx / 12);
+            const m = ((idx % 12) + 12) % 12;
+            prevKeySet.add(toLocalMonthKey(new Date(y, m, 1)));
           }
 
           verifiedItems.forEach(item => {
@@ -1560,6 +1670,9 @@
             b.fin += item.fin;
             b.count += 1;
           });
+
+          periodLabel = `${buckets.length} bulan terakhir`;
+          prevPeriodLabel = `${buckets.length} bulan sebelumnya`;
         } else {
           const days = period === '30d' ? 30 : 7;
           for (let i = days - 1; i >= 0; i--) {
@@ -1571,6 +1684,11 @@
             bucketMap.set(key, b);
           }
 
+          for (let i = days * 2 - 1; i >= days; i--) {
+            const d = new Date(curY, curM, curD - i);
+            prevKeySet.add(toLocalDateKey(d));
+          }
+
           verifiedItems.forEach(item => {
             const b = bucketMap.get(toLocalDateKey(item.date));
             if (!b) return;
@@ -1578,18 +1696,53 @@
             b.fin += item.fin;
             b.count += 1;
           });
+
+          periodLabel = `${days} hari terakhir`;
+          prevPeriodLabel = `${days} hari sebelumnya`;
         }
+
+        const prevTotal = verifiedItems.reduce((sum, item) => {
+          const key = period === 'monthly' ? toLocalMonthKey(item.date) : toLocalDateKey(item.date);
+          return prevKeySet.has(key) ? sum + item.total : sum;
+        }, 0);
 
         const labels = buckets.map(b => b.label);
         const dpData = buckets.map(b => b.dp);
         const finData = buckets.map(b => b.fin);
+        const totalData = buckets.map(b => b.dp + b.fin);
         const countData = buckets.map(b => b.count);
         const totalDp = dpData.reduce((s, v) => s + v, 0);
         const totalFin = finData.reduce((s, v) => s + v, 0);
         const total = totalDp + totalFin;
-        const maxTotal = buckets.reduce((m, b) => Math.max(m, b.dp + b.fin), 0);
+        const maxTotal = totalData.reduce((m, v) => Math.max(m, v), 0);
 
-        return { labels, dpData, finData, countData, totalDp, totalFin, total, maxTotal, bucketCount: buckets.length };
+        let growthPct = 0;
+        let growthState = 'flat'; // 'up' | 'down' | 'flat'
+        if (prevTotal > 0) {
+          growthPct = Math.round(((total - prevTotal) / prevTotal) * 100);
+          growthState = growthPct > 0 ? 'up' : (growthPct < 0 ? 'down' : 'flat');
+        } else if (total > 0) {
+          growthPct = 100;
+          growthState = 'up';
+        }
+
+        return {
+          labels,
+          dpData,
+          finData,
+          totalData,
+          countData,
+          totalDp,
+          totalFin,
+          total,
+          prevTotal,
+          growthPct,
+          growthState,
+          periodLabel,
+          prevPeriodLabel,
+          maxTotal,
+          bucketCount: buckets.length
+        };
       }
 
       function resolveServiceKey(o) {
@@ -1663,11 +1816,12 @@
             <button
               type="button"
               data-period="${p.key}"
+              data-active="${active ? 'true' : 'false'}"
               onclick="admin.setRevenuePeriod('${p.key}')"
               class="whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-bold transition-all duration-200 ${
                 active
-                  ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-400 shadow-sm'
-                  : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-white'
+                  ? 'bg-[#1e293b] text-indigo-300 shadow-sm'
+                  : 'text-[#94a3b8] hover:text-[#f8fafc]'
               }"
             >${p.label}</button>
           `;
@@ -1676,6 +1830,8 @@
 
       function renderRevenueChart() {
         const canvas = document.getElementById('chart-revenue');
+        const totalEl = document.getElementById('revenue-total-amount');
+        const badgeEl = document.getElementById('revenue-growth-badge');
         const summaryEl = document.getElementById('revenue-chart-summary');
         if (!canvas || typeof window.Chart !== 'function') return;
 
@@ -1683,107 +1839,144 @@
         const pal = getChartPalette();
         const series = computeRevenueSeries(ui.revenuePeriod);
 
+        // 1. Update angka total besar putih (#f8fafc)
+        if (totalEl) {
+          totalEl.textContent = formatRp(series.total);
+        }
+
+        // 2. Update lencana persentase pertumbuhan (emerald #34d399 saat naik)
+        if (badgeEl) {
+          let badgeText = '0%';
+          let badgeModifier = 'revenue-growth-badge--flat';
+          if (series.growthState === 'up') {
+            badgeText = `↑ +${series.growthPct}%`;
+            badgeModifier = 'revenue-growth-badge--up';
+          } else if (series.growthState === 'down') {
+            badgeText = `↓ ${Math.abs(series.growthPct)}%`;
+            badgeModifier = 'revenue-growth-badge--down';
+          }
+          badgeEl.className = `revenue-growth-badge ${badgeModifier}`;
+          badgeEl.textContent = badgeText;
+          badgeEl.title = `Dibandingkan ${series.prevPeriodLabel} (${formatRp(series.prevTotal)})`;
+        }
+
+        // 3. Update rincian DP & Pelunasan di bawah angka total
         if (summaryEl) {
-          const periodLabel = ui.revenuePeriod === '7d'
-            ? '7 hari terakhir'
-            : ui.revenuePeriod === '30d'
-              ? '30 hari terakhir'
-              : `${series.bucketCount} bulan terakhir`;
-          summaryEl.innerHTML = `Total ${periodLabel}: <b class="text-slate-900 dark:text-white">${formatRp(series.total)}</b>` +
-            ` (DP: ${formatRp(series.totalDp)} • Pelunasan: ${formatRp(series.totalFin)})` +
-            (series.total === 0 ? ' • Belum ada pembayaran terverifikasi pada periode ini.' : '');
+          summaryEl.innerHTML = `
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#6366f1] shrink-0"></span>
+              <span>DP: <b class="text-[#f8fafc]">${formatRp(series.totalDp)}</b></span>
+            </span>
+            <span class="opacity-40">•</span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-[#34d399] shrink-0"></span>
+              <span>Pelunasan: <b class="text-[#f8fafc]">${formatRp(series.totalFin)}</b></span>
+            </span>
+            <span class="opacity-40 hidden sm:inline">•</span>
+            <span class="text-[#94a3b8]">${esc(series.periodLabel)}${series.total === 0 ? ' (belum ada pembayaran terverifikasi)' : ''}</span>
+          `;
         }
 
         charts.revenue = new window.Chart(canvas.getContext('2d'), {
-          type: 'bar',
+          type: 'line',
+          plugins: [revenueHoverGlowPlugin],
           data: {
             labels: series.labels,
             datasets: [
               {
-                label: 'DP Terverifikasi',
-                data: series.dpData,
-                backgroundColor: '#6366F1',
-                hoverBackgroundColor: '#4F46E5',
-                maxBarThickness: ui.revenuePeriod === '30d' ? 18 : 48,
-                borderSkipped: 'bottom',
-                borderRadius: (ctx) => (series.finData[ctx.dataIndex] > 0 ? 0 : { topLeft: 6, topRight: 6 })
-              },
-              {
-                label: 'Pelunasan (Lunas)',
-                data: series.finData,
-                backgroundColor: '#14B8A6',
-                hoverBackgroundColor: '#0D9488',
-                maxBarThickness: ui.revenuePeriod === '30d' ? 18 : 48,
-                borderSkipped: 'bottom',
-                borderRadius: { topLeft: 6, topRight: 6 }
+                label: 'Pemasukan Terverifikasi',
+                data: series.totalData,
+                borderColor: '#6366f1',
+                borderWidth: 3,
+                tension: 0.45,
+                cubicInterpolationMode: 'monotone',
+                fill: true,
+                backgroundColor: (context) => {
+                  const { ctx, chartArea } = context.chart;
+                  if (!chartArea) return 'rgba(99, 102, 241, 0.18)';
+                  const gradient = ctx.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+                  gradient.addColorStop(0, 'rgba(99, 102, 241, 0.35)');
+                  gradient.addColorStop(0.65, 'rgba(99, 102, 241, 0.08)');
+                  gradient.addColorStop(1, 'rgba(99, 102, 241, 0.0)');
+                  return gradient;
+                },
+                pointRadius: 0,
+                pointHoverRadius: 6,
+                pointHitRadius: 24,
+                pointHoverBackgroundColor: '#6366f1',
+                pointHoverBorderColor: '#ffffff',
+                pointHoverBorderWidth: 2.5
               }
             ]
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            animation: { duration: 350 },
+            animation: { duration: 400 },
             interaction: { mode: 'index', intersect: false },
             plugins: {
-              legend: {
-                position: 'top',
-                align: 'end',
-                labels: {
-                  color: pal.text,
-                  usePointStyle: true,
-                  pointStyle: 'circle',
-                  boxWidth: 8,
-                  boxHeight: 8,
-                  padding: 14,
-                  font: { family: pal.fontFamily, size: 11, weight: '700' }
-                }
-              },
+              legend: { display: false },
               tooltip: {
-                backgroundColor: pal.tooltipBg,
-                borderColor: pal.tooltipBorder,
+                backgroundColor: '#1e293b',
+                borderColor: 'rgba(255, 255, 255, 0.12)',
                 borderWidth: 1,
-                titleColor: pal.tooltipTitle,
-                bodyColor: pal.tooltipBody,
-                footerColor: '#5EEAD4',
+                titleColor: '#94a3b8',
+                bodyColor: '#f8fafc',
+                footerColor: '#cbd5e1',
+                displayColors: false,
                 padding: 12,
                 cornerRadius: 12,
-                titleFont: { family: pal.fontFamily, size: 12, weight: '700' },
-                bodyFont: { family: pal.fontFamily, size: 12, weight: '600' },
-                footerFont: { family: pal.fontFamily, size: 12, weight: '800' },
+                caretPadding: 10,
+                titleMarginBottom: 6,
+                footerMarginTop: 8,
+                titleFont: { family: pal.fontFamily, size: 11, weight: '700' },
+                bodyFont: { family: pal.fontFamily, size: 14, weight: '800' },
+                footerFont: { family: pal.fontFamily, size: 11, weight: '600' },
                 callbacks: {
-                  label: (ctx) => ` ${ctx.dataset.label}: ${formatRp(ctx.parsed.y)}`,
+                  title: (items) => {
+                    if (!items || !items.length) return '';
+                    const idx = items[0].dataIndex;
+                    const cnt = series.countData[idx] || 0;
+                    return `${items[0].label}${cnt ? ` • ${cnt} pesanan` : ''}`;
+                  },
+                  label: (ctx) => `Total: ${formatRp(ctx.parsed.y)}`,
                   footer: (items) => {
                     if (!items || !items.length) return '';
                     const idx = items[0].dataIndex;
-                    const tot = (series.dpData[idx] || 0) + (series.finData[idx] || 0);
-                    const cnt = series.countData[idx] || 0;
-                    return `Total: ${formatRp(tot)}${cnt ? ` (${cnt} pesanan)` : ''}`;
+                    return [
+                      `DP Terverifikasi : ${formatRp(series.dpData[idx] || 0)}`,
+                      `Pelunasan (Lunas): ${formatRp(series.finData[idx] || 0)}`
+                    ];
                   }
                 }
               }
             },
             scales: {
               x: {
-                stacked: true,
                 grid: { display: false },
-                border: { color: pal.grid },
+                border: { display: false },
                 ticks: {
-                  color: pal.mutedText,
+                  color: '#94a3b8',
                   autoSkip: true,
-                  maxTicksLimit: ui.revenuePeriod === '30d' ? 10 : 12,
+                  maxTicksLimit: ui.revenuePeriod === '30d' ? 8 : 12,
                   maxRotation: 0,
+                  padding: 8,
                   font: { family: pal.fontFamily, size: 11, weight: '600' }
                 }
               },
               y: {
-                stacked: true,
                 beginAtZero: true,
+                grace: '14%',
                 suggestedMax: series.maxTotal > 0 ? undefined : 100000,
-                grid: { color: pal.grid },
+                grid: {
+                  color: 'rgba(255, 255, 255, 0.08)',
+                  drawTicks: false
+                },
                 border: { display: false },
                 ticks: {
-                  color: pal.mutedText,
-                  maxTicksLimit: 6,
+                  color: '#94a3b8',
+                  maxTicksLimit: 5,
+                  padding: 10,
                   font: { family: pal.fontFamily, size: 11, weight: '600' },
                   callback: (val) => formatRpCompact(val)
                 }
@@ -2018,8 +2211,8 @@
           <section class="space-y-4" aria-label="Statistik dan Visualisasi Data">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white">Statistik &amp; Visualisasi Data</h2>
-                <p class="text-xs text-slate-500 dark:text-slate-400">Ringkasan pemasukan terverifikasi, kategori layanan, dan status pengerjaan langsung dari Supabase.</p>
+                <h2 class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-[#f8fafc]">Statistik &amp; Visualisasi Data</h2>
+                <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Ringkasan pemasukan terverifikasi, kategori layanan, dan status pengerjaan langsung dari Supabase.</p>
               </div>
               <button type="button" onclick="admin.toggleChartsSection()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 transition">
                 ${ui.showCharts ? 'Sembunyikan Grafik ↑' : 'Tampilkan Grafik ↓'}
@@ -2034,13 +2227,17 @@
                     <div class="text-xs font-bold text-slate-500 dark:text-slate-400">Menyiapkan grafik statistik dari Supabase...</div>
                   </div>
                 ` : `
-                  <div class="bento-card bento-chart-card bento-chart-card--full lg:col-span-12 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
-                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                      <div class="space-y-0.5 min-w-0">
-                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Pemasukan Keuangan Terverifikasi</h3>
-                        <p id="revenue-chart-summary" class="text-xs text-slate-500 dark:text-slate-400 tabular-nums"></p>
+                  <div class="bento-card bento-chart-card bento-revenue-card bento-chart-card--full lg:col-span-12 rounded-2xl p-4 sm:p-5 space-y-4">
+                    <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div class="space-y-1.5 min-w-0">
+                        <h3 class="text-xs sm:text-sm font-bold uppercase tracking-wide text-[#94a3b8]">Pemasukan Keuangan Terverifikasi</h3>
+                        <div class="flex flex-wrap items-center gap-2.5">
+                          <div id="revenue-total-amount" class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#f8fafc] tabular-nums">Rp 0</div>
+                          <span id="revenue-growth-badge" class="revenue-growth-badge revenue-growth-badge--flat">0%</span>
+                        </div>
+                        <div id="revenue-chart-summary" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-[#94a3b8] tabular-nums"></div>
                       </div>
-                      <div id="revenue-period-tabs" class="inline-flex p-1 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 self-start sm:self-auto shrink-0 overflow-x-auto max-w-full no-scrollbar">
+                      <div id="revenue-period-tabs" class="inline-flex p-1 rounded-xl self-start shrink-0 overflow-x-auto max-w-full no-scrollbar">
                         ${renderRevenuePeriodTabsHtml()}
                       </div>
                     </div>
@@ -2052,8 +2249,8 @@
                   <div class="bento-card bento-chart-card bento-chart-card--primary lg:col-span-7 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
                     <div class="flex flex-wrap items-start justify-between gap-2">
                       <div class="space-y-0.5">
-                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Jumlah Orderan per Kategori Layanan</h3>
-                        <p class="text-xs text-slate-500 dark:text-slate-400">Perbandingan jumlah pesanan untuk setiap jenis layanan.</p>
+                        <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-[#f8fafc]">Jumlah Orderan per Kategori Layanan</h3>
+                        <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Perbandingan jumlah pesanan untuk setiap jenis layanan.</p>
                       </div>
                       <span class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300 tabular-nums shrink-0">${state.orders.length} pesanan</span>
                     </div>
@@ -2064,8 +2261,8 @@
 
                   <div class="bento-card bento-chart-card bento-chart-card--secondary lg:col-span-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4 flex flex-col">
                     <div class="space-y-0.5">
-                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white">Status Pengerjaan</h3>
-                      <p class="text-xs text-slate-500 dark:text-slate-400">Distribusi status seluruh pesanan saat ini.</p>
+                      <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-[#f8fafc]">Status Pengerjaan</h3>
+                      <p class="text-xs text-slate-500 dark:text-[#94a3b8]">Distribusi status seluruh pesanan saat ini.</p>
                     </div>
                     <div class="relative h-64 sm:h-72 w-full flex-1">
                       <canvas id="chart-status"></canvas>
